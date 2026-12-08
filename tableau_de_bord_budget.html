@@ -17,7 +17,7 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--fond); color: var(--texte);
-  font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  font: 14.5px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 header { position: sticky; top: 0; z-index: 5; background: var(--bleuf); color: #fff; padding: 10px 16px 0; }
 header h1 { margin: 0 0 8px; font-size: 16px; font-weight: 650; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
 header h1 small { font-weight: 400; color: #c9d6e2; font-size: 12px; }
@@ -41,33 +41,33 @@ button.petit:hover { border-color: var(--grisf); }
 main { padding: 12px 16px 32px; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 560px), 1fr)); }
 .carte { background: var(--carte); border: 1px solid var(--ligne); border-radius: 10px; padding: 14px 16px; min-width: 0; }
 .carte.large { grid-column: 1 / -1; }
-.carte h2 { margin: 0; font-size: 14px; font-weight: 650; }
-.carte .st { margin: 2px 0 10px; color: var(--doux); font-size: 12px; }
+.carte h2 { margin: 0; font-size: 16px; font-weight: 650; }
+.carte .st { margin: 2px 0 10px; color: var(--doux); font-size: 13px; }
 .tuiles { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .tuile { background: var(--grisc); border-radius: 8px; padding: 7px 10px; min-width: 120px; flex: 1 1 120px; }
-.tuile .l { font-size: 11px; color: var(--doux); font-weight: 600; }
-.tuile .v { font-size: 17px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
-.tuile .d { font-size: 11px; color: var(--doux); }
+.tuile .l { font-size: 12.5px; color: var(--doux); font-weight: 600; }
+.tuile .v { font-size: 20px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.tuile .d { font-size: 12.5px; color: var(--doux); }
 .tuile.jaune { background: var(--jaune); }
-.tuile .v.long, .fiche .tuile .v.long { font-size: 13px; }
+.tuile .v.long, .fiche .tuile .v.long { font-size: 15px; }
 .vdefil { overflow-x: auto; }
-.fiche .tuile { flex-basis: 170px; }
-.fiche .tuile .v { font-size: 20px; }
+.fiche .tuile { flex: 1 1 calc(25% - 8px); min-width: 170px; }
+.fiche .tuile .v { font-size: 23px; }
 /* Barres horizontales */
 .hbarres { display: grid; grid-template-columns: minmax(90px, 34%) 1fr auto; gap: 4px 8px; align-items: center; }
-.hbarres .lib { text-align: right; font-size: 12px; line-height: 1.2; overflow-wrap: break-word; }
-.hbarres .piste { height: 16px; display: flex; min-width: 0; }
+.hbarres .lib { text-align: right; font-size: 13.5px; line-height: 1.2; overflow-wrap: break-word; }
+.hbarres .piste { height: 19px; display: flex; min-width: 0; }
 .hbarres .seg { height: 100%; border: 1px solid transparent; }
 .hbarres .seg.clair { border-color: var(--bleuf); }
-.hbarres .val { font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--doux); }
+.hbarres .val { font-size: 13.5px; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--doux); }
 /* Barres verticales */
-.vbarres { display: flex; align-items: flex-end; gap: 6px; height: 230px; padding-top: 18px; border-bottom: 1px solid var(--ligne); }
+.vbarres { display: flex; align-items: flex-end; gap: 6px; height: 260px; padding-top: 18px; border-bottom: 1px solid var(--ligne); }
 .vbarres .col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; }
 .vbarres .b { width: 70%; max-width: 46px; background: var(--bleuf); border: 1px solid transparent; }
 .vbarres .b.clair { border-color: var(--bleuf); }
-.vbarres .v { font-size: 10.5px; color: var(--doux); white-space: nowrap; margin-bottom: 2px; }
+.vbarres .v { font-size: 12px; color: var(--doux); white-space: nowrap; margin-bottom: 2px; }
 .vlibs { display: flex; gap: 6px; margin-top: 4px; }
-.vlibs div { flex: 1 1 0; min-width: 0; font-size: 10.5px; text-align: center; hyphens: auto; overflow-wrap: break-word; line-height: 1.2; }
+.vlibs div { flex: 1 1 0; min-width: 0; font-size: 12px; text-align: center; hyphens: auto; overflow-wrap: break-word; line-height: 1.2; }
 .vbarres .col.duo { flex-direction: row; align-items: flex-end; justify-content: center; gap: 2px; }
 .vbarres .col.duo > div { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; flex: 0 1 34px; min-width: 0; }
 .vbarres .col.duo .b { width: 100%; }
@@ -82,16 +82,16 @@ main { padding: 12px 16px 32px; display: grid; gap: 14px; grid-template-columns:
 .carte.plein { position: fixed; inset: 0; z-index: 50; border-radius: 0; overflow: auto; padding: 20px 28px; }
 .carte.plein .vbarres { height: 55vh; }
 .carte.plein .hbarres .piste { height: 20px; }
-.carte.plein .hbarres .lib, .carte.plein .hbarres .val { font-size: 13px; }
+.carte.plein .hbarres .lib, .carte.plein .hbarres .val { font-size: 15px; }
 .carte:fullscreen { overflow: auto; padding: 20px 28px; }
 .carte:fullscreen .vbarres { height: 55vh; }
 body.plein-ouvert { overflow: hidden; }
-.legende { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0 0; font-size: 11.5px; }
+.legende { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0 0; font-size: 13px; }
 .legende span::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 5px; vertical-align: -1px;
   background: var(--c); border: 1px solid var(--b, transparent); }
 .deux { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .deux h3 { font-size: 12px; margin: 0 0 6px; color: var(--doux); }
-.types { background: var(--grisc); border-radius: 8px; padding: 8px 10px; margin-top: 10px; font-size: 11.5px; }
+.types { background: var(--grisc); border-radius: 8px; padding: 8px 10px; margin-top: 10px; font-size: 13px; }
 .types div { padding: 3px 0; border-top: 1.5px solid #fff; }
 .types div:first-child { border-top: 0; }
 .types b { margin-right: 6px; }
@@ -99,7 +99,7 @@ body.plein-ouvert { overflow: hidden; }
 details.tab { margin-top: 10px; }
 details.tab summary { cursor: pointer; color: var(--doux); font-weight: 600; font-size: 12px; }
 .tablo { overflow-x: auto; margin-top: 6px; }
-table { border-collapse: collapse; width: 100%; font-size: 12px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
 th { text-align: right; background: #D9E1F2; color: #1F3864; padding: 4px 8px; white-space: nowrap; }
 td { text-align: right; padding: 3px 8px; font-variant-numeric: tabular-nums; }
 th:first-child, td:first-child { text-align: left; }
@@ -119,6 +119,27 @@ tr.total td { font-weight: 700; background: #fff; border-top: 1px solid var(--li
 .tablo-donnees .filtres-colonnes input { width: 100%; min-width: 80px; font-size: 11.5px; padding: 3px 6px; max-width: none; }
 .tablo-donnees td { text-align: left; max-width: 360px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--texte); }
 .tablo-donnees td.num { text-align: right; }
+.section { grid-column: 1 / -1; margin: 14px 0 -4px; padding-bottom: 4px; border-bottom: 2px solid var(--bleuf); }
+.section:first-child { margin-top: 0; }
+.section h3 { margin: 0; font-size: 18px; font-weight: 700; }
+.section p { margin: 2px 0 0; color: var(--doux); font-size: 13.5px; }
+.aide { color: var(--doux); }
+.aide summary { cursor: pointer; font-weight: 600; }
+.aide ul { margin: 6px 0 0; padding-left: 18px; background: #fff; border: 1px solid var(--ligne); border-radius: 6px; padding: 8px 10px 8px 26px; max-width: 46rem; }
+details.ref > summary { cursor: pointer; color: var(--doux); font-weight: 600; margin-bottom: 8px; }
+.choix-financeur select { font-size: 15px; font-weight: 600; padding: 6px 10px; }
+.note-pays { margin: 6px 0 0; font-size: 13px; color: var(--doux); }
+.deux-col { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 28px; }
+@media (max-width: 900px) { .deux-col { grid-template-columns: 1fr; } }
+.ref-grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; align-items: start; }
+.ref-col { display: grid; gap: 12px; }
+.ref-cat { background: var(--grisc); border-radius: 8px; padding: 10px 12px; }
+.ref-titre { display: flex; gap: 8px; align-items: center; font-weight: 700; font-size: 13px; padding-bottom: 6px; margin-bottom: 4px; border-bottom: 1px solid var(--grisf); }
+.ref-titre i { width: 12px; height: 12px; flex: none; border: 1px solid transparent; }
+.ref-type { padding: 3px 0 3px 20px; position: relative; font-size: 13px; line-height: 1.3; }
+.ref-type::before { content: "•"; position: absolute; left: 7px; font-weight: 700; }
+.ref-type b { display: block; }
+.ref-type span { display: block; color: #4a5f70; font-style: italic; font-size: 12.5px; }
 </style>
 </head>
 <body>
@@ -132,7 +153,7 @@ tr.total td { font-weight: 700; background: #fff; border-top: 1px solid var(--li
 
 <script>
 "use strict";
-const VERSION = "29 oct. 2026 · v10 (tableau des actions)";
+const VERSION = "8 déc. 2026 · v13 (version finale)";
 // ============================================================================
 // 1. PARAMÈTRES — mêmes règles que le script R synthese_actions_internationales.R
 // ============================================================================
@@ -173,6 +194,38 @@ const C = { jaune: "#FFEB6E", bleuf: "#00284b", grisc: "#ebf0f5", grisf: "#8296a
             violet: "#6941eb", vert: "#b0ee89", orange: "#ffbc75", bleuc: "#9ae2ff" };
 const PALETTE_CAT = [C.bleuf, C.jaune, C.violet, C.bleuc, C.orange, C.grisf, C.vert];
 const CLAIRES = new Set([C.jaune, C.vert, C.orange, C.bleuc, C.grisc]);
+
+// Remarques sous tous les graphiques par pays (comme dans le script R ; [] pour les retirer)
+P.notePays = ["* La répartition du financement parmi les pays associés aux projets top-down du Plan Afrique reste, à ce jour, indicative.",
+              "** Attribution Union Européenne pour les projets AMORCE"];
+// Au-delà de ce nombre de pays, le graphique est présenté sur deux colonnes (même échelle)
+P.seuilDeuxColonnes = 30;
+// Catégories et types d'action (même contenu que slide_categories_actions.R) : catégorie, type, contenu
+P.referentiel = [
+  ["OUTILS IR-x", "IRP", "International Research Project"], ["OUTILS IR-x", "IRN", "International Research Network"],
+  ["OUTILS IR-x", "IRL", "International Research Laboratory"], ["OUTILS IR-x", "IRC", "International Research Center"],
+  ["OUTILS IR-x", "IEA", "International Emerging Action"],
+  ["PLAN AFRIQUE", "PROJETS 2nd PHASE", "Projets Africa Top Down"], ["PLAN AFRIQUE", "AAP 2022-2025", "Joint Research Project (JRP)"],
+  ["PLAN AFRIQUE", "DIVERS", "JRP PhD, RD20"],
+  ["SOUTIEN MOBILITE PhD", "PhD Joint Program", "Soutien mobilité (hors salaire)"], ["SOUTIEN MOBILITE PhD", "MITI INTERNATIONAL", "Soutien mobilité (hors salaire)"],
+  ["AAP FINANCES DEI", "AMORCE", ""], ["AAP FINANCES DEI", "CNRS-NSFC", ""], ["AAP FINANCES DEI", "EIG CONCERT-Japan", ""],
+  ["AAP FINANCES DEI", "SPRINT (CNRS-FAPESP)", ""], ["AAP FINANCES DEI", "TWIN RESEARCH SCHOLARS", ""], ["AAP FINANCES DEI", "AMBASSADE USA", ""],
+  ["AAP FINANCES DEI", "AMBASSADE MEX", ""], ["AAP FINANCES DEI", "PLAN D'ACTION AMSUD", "IT AMSUD, EMERGENCE, CONSOLIDATION"],
+  ["DIVERS", "LMI", "Laboratoire Mixte International IRD"], ["DIVERS", "SITES OBSERVATION - SNO", "Service national d'observation"],
+  ["DIVERS", "SITES OBSERVATION - OHM", "Observatoire Hommes Milieux"], ["DIVERS", "SITES OBSERVATION - ZA", "Zone Atelier"],
+  ["DIVERS", "FRA", "Fédération de Recherche et d'Animation"],
+  ["AAP FINANCES INSTITUTS", "BIOLOGIE MARINE", ""], ["AAP FINANCES INSTITUTS", "EMERGENCE", ""], ["AAP FINANCES INSTITUTS", "CLIMAT AMSUD", ""],
+  ["AAP FINANCES INSTITUTS", "MATH AMSUD", ""], ["AAP FINANCES INSTITUTS", "STIC AMSUD", ""], ["AAP FINANCES INSTITUTS", "VISITING FELLOWSHIPS", ""],
+  ["AAP FINANCES INSTITUTS", "POSTE ROUGE", ""], ["AAP FINANCES INSTITUTS", "SMI IRL", ""], ["AAP FINANCES INSTITUTS", "SMI CLASSIQUE", ""],
+  ["AAP FINANCES INSTITUTS", "SMI TREMPLIN", ""], ["AAP FINANCES INSTITUTS", "DIALOG 2", ""], ["AAP FINANCES INSTITUTS", "AMBASSADEURS", ""],
+  ["AAP FINANCES INSTITUTS", "ResEFE", "Réseau des écoles françaises à l'étranger"],
+  ["WORKSHOPS & COLLOQUES", "PARTICIPATION", "Financement de mission pour la participation à des workshops, conférences, colloques ou écoles thématiques"],
+  ["WORKSHOPS & COLLOQUES", "ORGANISATION", "Contribution financière pour l'organisation de workshops, conférences, colloques, écoles thématiques"]
+];
+// Colonnes de la carte (de haut en bas) et couleur de chaque catégorie, comme sur la slide
+P.colonnesReferentiel = [["OUTILS IR-x", "PLAN AFRIQUE", "SOUTIEN MOBILITE PhD"], ["AAP FINANCES DEI", "DIVERS"], ["AAP FINANCES INSTITUTS", "WORKSHOPS & COLLOQUES"]];
+P.couleursReferentiel = { "OUTILS IR-x": "#00284b", "PLAN AFRIQUE": "#FFEB6E", "AAP FINANCES INSTITUTS": "#6941eb", "SOUTIEN MOBILITE PhD": "#9ae2ff",
+  "DIVERS": "#ffbc75", "AAP FINANCES DEI": "#8296a5", "WORKSHOPS & COLLOQUES": "#b0ee89" };
 
 // ============================================================================
 // 2. OUTILS
@@ -336,10 +389,15 @@ async function chargerDonnees(options) {
     return out;
   }
   const A = await lire(tA, ca), F = await lire(tF, cf);
-  // Toutes les colonnes de la table des actions, pour l'onglet « Tableau des actions »
-  const colsBrutes = (await colonnesDe(tA)).filter(c => !/^gristHelper/.test(c.colId) && c.colId !== "manualSort");
-  const brut = { colonnes: colsBrutes.map(c => ({ label: c.label, type: c.type })), valeurs: [], n: (await table(tA)).id.length };
-  for (const c of colsBrutes) brut.valeurs.push(await valeurs(tA, c));
+  // Toutes les colonnes des deux tables sources, pour les onglets « Table des actions » et
+  // « Table des financements »
+  async function lireBrut(tid) {
+    const cs = (await colonnesDe(tid)).filter(c => !/^gristHelper/.test(c.colId) && c.colId !== "manualSort");
+    const b = { colonnes: cs.map(c => ({ label: c.label, type: c.type })), valeurs: [], n: (await table(tid)).id.length };
+    for (const c of cs) b.valeurs.push(await valeurs(tid, c));
+    return b;
+  }
+  const brut = await lireBrut(tA), brutF = await lireBrut(tF);
   const manq = [...A.manquantes.map(x => `${tA} : ${x}`), ...F.manquantes.map(x => `${tF} : ${x}`)];
   if (manq.length) throw new Error("Colonnes introuvables — " + manq.join(" ; "));
   // Libellés des instituts lus dans la table référencée par INSTITUT (si c'est une colonne
@@ -364,13 +422,13 @@ async function chargerDonnees(options) {
       if (Object.keys(lu).length) { effectifs = lu; tEff = tid; break; }
     } catch (e) { /* table masquée */ }
   }
-  return { tA, tF, A, F, nomsRef, effectifs, tEff, brut };
+  return { tA, tF, A, F, nomsRef, effectifs, tEff, brut, brutF };
 }
 
 // ============================================================================
 // 4. PRÉPARATION — reproduit la section 2 du script R
 // ============================================================================
-function preparer({ tA, tF, A, F, nomsRef, effectifs, tEff, brut }) {
+function preparer({ tA, tF, A, F, nomsRef, effectifs, tEff, brut, brutF }) {
   const messages = [];
   // --- Actions
   let actions = [];
@@ -409,15 +467,21 @@ function preparer({ tA, tF, A, F, nomsRef, effectifs, tEff, brut }) {
   const lib = code => (code != null && noms[norm(code)]) || code;
 
   // --- Financements
-  let fins = [];
+  let fins = [], multiSources = 0;
   for (let i = 0; i < F.n; i++) {
     const montant = enNombre(F.montant[i]);
     if (!isFinite(montant)) continue;
     const an = parseInt(enNombre(F.annee[i]), 10);
-    const source = nettoyer(F.source[i]) ?? "Non renseigné";
-    fins.push({ action: nettoyer(F.action[i]), source, annee: isFinite(an) ? an : null, montant,
-      montant_norm: (() => { const x = enNombre(F.montant_norm[i]); return isFinite(x) ? x : NaN; })() });
+    // Source citant plusieurs financeurs (« INSB, INEE, INSHS ») : montant réparti à parts égales
+    const sources = parties(nettoyer(F.source[i]) ?? "");
+    const liste = sources.length ? sources : ["Non renseigné"];
+    if (liste.length > 1) multiSources++;
+    const mn = (() => { const x = enNombre(F.montant_norm[i]); return isFinite(x) ? x : NaN; })();
+    for (const source of liste)
+      fins.push({ action: nettoyer(F.action[i]), source, annee: isFinite(an) ? an : null,
+        montant: montant / liste.length, montant_norm: mn / liste.length });
   }
+  if (multiSources) messages.push(`${multiSources} financement(s) avec plusieurs sources, répartis à parts égales entre elles`);
   if (fins.some(f => f.annee != null)) {
     const n0 = fins.length;
     fins = fins.filter(f => f.annee == null || f.annee === P.annee);
@@ -464,7 +528,7 @@ function preparer({ tA, tF, A, F, nomsRef, effectifs, tEff, brut }) {
   const ordreCat = Object.keys(mCat).sort((x, y) => mCat[y] - mCat[x]);
   const couleurCat = {}; ordreCat.forEach((c, i) => couleurCat[c] = PALETTE_CAT[i % PALETTE_CAT.length]);
 
-  return { brut, tA, tF, effectifs, tEff, colsA: A.cols, colsF: F.cols, noms, actions, baseFin, baseInst, nonRapproches, sansFin, ecarts, horsPorteur, messages, lib, ordreCat, couleurCat };
+  return { brut, brutF, tA, tF, effectifs, tEff, colsA: A.cols, colsF: F.cols, noms, actions, baseFin, baseInst, nonRapproches, sansFin, ecarts, horsPorteur, messages, lib, ordreCat, couleurCat };
 }
 
 // ============================================================================
@@ -498,15 +562,17 @@ function dimension(rows, col, o = {}) {
   let tuiles;
   if (o.deplier && col === "pays") tuiles = tuilesPays(d, rows, o);
   else {
-    const libM = o.deplier && col === "secteur" ? "Montant (secteur renseigné)" : "Montant total";
+    // Partie « par financeur » : « total en cours », actions financées par l'institut, sans moyenne
+    const libM = o.libMontant ?? (o.deplier && col === "secteur" ? "Montant (secteur renseigné)" : "Montant total");
+    const libC = o.financeur ? "Nombre d'actions total en cours" : "Nombre d'actions en cours";
     tuiles = [
       tuile(libM, fmtCourt(totalM), filtre ? `${fmtPart(totalM / somme(rows))} du budget international` : null),
-      filtre ? tuile("Nombre d'actions en cours", `${fmtNombre(distincts(df))} sur ${fmtNombre(o.nUnivers ?? distincts(rows))}`,
+      filtre ? tuile(libC, `${fmtNombre(distincts(df))} sur ${fmtNombre(o.nUnivers ?? distincts(rows))}`,
                      `${fmtPart(distincts(df) / (o.nUnivers ?? distincts(rows)))} des actions`)
-             : tuile("Nombre d'actions en cours", fmtNombre(o.nUnivers ?? nTotal)),
-      tuile("Nombre d'actions financées", fmtNombre(nF), "montant > 0"),
-      tuile("Moyenne par action financée", fmtCourt(totalM / nFin(d)))
-    ];
+             : tuile(libC, fmtNombre(o.nUnivers ?? nTotal)),
+      tuile(o.libFinancees ?? "Nombre d'actions financées", fmtNombre(nF), "montant > 0 €"),
+      o.financeur ? null : tuile("Moyenne par action financée", fmtCourt(totalM / nFin(d)))
+    ].filter(Boolean);
     if (o.deplier && col === "secteur") tuiles.splice(3, 0, tuile("Actions avec secteur renseigné", fmtNombre(nTotal)));
   }
   return { lignes, tout, totalM, nTotal, tuiles, d };
@@ -516,10 +582,10 @@ function dimension(rows, col, o = {}) {
 function tuilesPays(d, df0, o) {
   const m0 = somme(df0), n0 = o.nUnivers ?? distincts(df0), f0 = o.nFinUnivers ?? nFin(df0);
   const m = somme(d), n = distincts(d), f = nFin(d);
-  return [tuile("Montant total des actions financées avec pays", fmtCourt(m), `sur ${fmtCourt(m0)} au total (${fmtPart(m / m0)})`),
-    tuile("Nombre d'actions en cours avec pays", fmtNombre(n), `sur ${fmtNombre(n0)} au total (${fmtPart(n / n0)})`),
-    tuile("Nombre d'actions financées avec pays", fmtNombre(f), `sur ${fmtNombre(f0)} financées (${fmtPart(f / f0)})`),
-    tuile("Moyenne par action financée", fmtCourt(m / f))];
+  return [tuile(o.libMontant ?? "Montant total des actions financées avec pays identifié", fmtCourt(m), `sur ${fmtCourt(m0)} au total (${fmtPart(m / m0)})`),
+    tuile("Nombre d'actions en cours avec pays identifié", fmtNombre(n), `sur ${fmtNombre(n0)} au total (${fmtPart(n / n0)})`),
+    tuile(`${o.libFinancees ?? "Nombre d'actions financées"} avec pays identifié`, fmtNombre(f), `sur ${fmtNombre(f0)} financées (${fmtPart(f / f0)})`),
+    o.financeur ? null : tuile("Moyenne par action financée", fmtCourt(m / f))].filter(Boolean);
 }
 // Libellé « CATÉGORIE - type » avec la catégorie en gras
 function libTypeCat(lib) {
@@ -626,8 +692,8 @@ document.addEventListener("fullscreenchange", () => {
 });
 
 // Barres horizontales ; segments = [{v, c, t}] pour les barres empilées
-function hbarres(lignes, { couleur = C.bleuf, segments, valeur = l => l.montant, fmt = fmtCourt } = {}) {
-  const max = Math.max(...lignes.map(valeur), 0) || 1;
+function hbarres(lignes, { couleur = C.bleuf, segments, valeur = l => l.montant, fmt = fmtCourt, max: maxImpose } = {}) {
+  const max = maxImpose || Math.max(...lignes.map(valeur), 0) || 1;
   return h("div", { class: "hbarres" }, lignes.map(l => {
     const segs = segments ? segments(l) : [{ v: valeur(l), c: couleur }];
     return [
@@ -641,6 +707,7 @@ function hbarres(lignes, { couleur = C.bleuf, segments, valeur = l => l.montant,
 }
 
 function vbarres(lignes, { valeur = l => l.montant, couleur = l => C.bleuf, cadre = () => false } = {}) {
+  // (cadre : contour violet, n'est plus utilisé par les graphiques de l'analyse de novembre)
   const max = Math.max(...lignes.map(valeur), 0) || 1;
   return h("div", { class: "vdefil" }, h("div", { style: { minWidth: (lignes.length * 70) + "px" } },
     h("div", { class: "vbarres" }, lignes.map(l => {
@@ -702,11 +769,19 @@ function carteDimension(titre, rows, col, o = {}) {
     const comp = {};
     for (const x of r.d) if (x.cat != null) (comp[x.pays] = comp[x.pays] || {})[x.cat] = (comp[x.pays][x.cat] || 0) + x.montant;
     const cats = D.ordreCat.filter(c => r.lignes.some(l => (comp[l.lib] || {})[c]));
-    graphe = [hbarres(r.lignes, { segments: l => cats.map(c => ({ v: (comp[l.lib] || {})[c] || 0, c: D.couleurCat[c] || C.grisc, t: c })) }),
-      legendeCat(cats)];
+    const segs = l => cats.map(c => ({ v: (comp[l.lib] || {})[c] || 0, c: D.couleurCat[c] || C.grisc, t: c }));
+    const max = Math.max(...r.lignes.map(l => l.montant), 0) || 1;
+    // Beaucoup de pays : deux colonnes, même échelle (comme dans le script R)
+    const barres = r.lignes.length > P.seuilDeuxColonnes
+      ? h("div", { class: "deux-col" }, hbarres(r.lignes.slice(0, Math.ceil(r.lignes.length / 2)), { segments: segs, max }),
+          hbarres(r.lignes.slice(Math.ceil(r.lignes.length / 2)), { segments: segs, max }))
+      : hbarres(r.lignes, { segments: segs });
+    graphe = [barres, legendeCat(cats), ...[].concat(P.notePays || []).filter(Boolean).map(n => h("p", { class: "note-pays" }, n))];
   } else graphe = hbarres(r.lignes, { couleur: o.couleur || C.bleuf });
-  return carte(titre, st, tuilesEl(t), graphe, o.apres ? o.apres(r) : null,
+  const sec = carte(titre, st, tuilesEl(t), graphe, o.apres ? o.apres(r) : null,
     tableau(r.lignes, colsStd, totalStd(r, o.libTotal)));
+  if (estPays && r.lignes.length > P.seuilDeuxColonnes) sec.classList.add("large");   // deux colonnes : pleine largeur
+  return sec;
 }
 
 // Légende des types d'action par catégorie
@@ -727,32 +802,43 @@ const DOMAINES = { "Physical Sciences": ["Sciences physiques", C.bleuf], "Life S
   "Health Sciences": ["Sciences de la santé", C.orange], "Social Sciences": ["Sciences sociales", C.violet] };
 const domaine = d => DOMAINES[d] || ["Non renseigné", C.grisf];
 function carteThematique(titre, rows, o = {}) {
-  const st = `Topic principal de chaque action — ${P.topThematiques} premiers subfields en montant ; actions non classées exclues du graphique`;
+  const st = `Topic principal de chaque action — ${P.topThematiques} premiers subfields en montant ; actions non classées exclues — couleur : catégorie d'action`;
   const d = rows.filter(r => r.oa_subfield != null);
   if (!d.length) return carte(titre, st, h("p", { class: "vide" }, "Colonne OA_subfield absente ou vide."));
   const g = new Map();
   for (const r of d) {
     const k = r.oa_subfield + "\u0000" + (r.oa_field || "");
-    const e = g.get(k) || g.set(k, { sub: r.oa_subfield, field: r.oa_field || "", dom: r.oa_domain, montant: 0, ids: new Set() }).get(k);
+    const e = g.get(k) || g.set(k, { sub: r.oa_subfield, field: r.oa_field || "", dom: r.oa_domain, montant: 0, ids: new Set(), cats: {}, types: {} }).get(k);
     e.montant += r.montant; e.ids.add(r.id);
+    if (r.montant > 0) {
+      const c = r.cat ?? "Non renseigné"; e.cats[c] = (e.cats[c] || 0) + r.montant;
+      const t = r.type ?? "Non renseigné"; e.types[t] = (e.types[t] || 0) + r.montant;
+    }
   }
-  const m = somme(d), m0 = somme(rows), n = distincts(d), n0 = o.nUnivers ?? distincts(rows), f = nFin(d);
+  const m = somme(d), m0 = somme(rows), n = distincts(d), n0 = o.nUnivers ?? distincts(rows);
   const tout = [...g.values()].sort((a, b) => b.montant - a.montant);
   const homonymes = new Set(tout.map(e => e.sub).filter((x, i, arr) => arr.indexOf(x) !== i));
   const lignes = tout.filter(e => e.montant > 0).slice(0, P.topThematiques).map(e => ({
-    lib: homonymes.has(e.sub) ? `${e.sub} (${e.field})` : e.sub, field: e.field, dom: domaine(e.dom)[0], c: domaine(e.dom)[1],
+    lib: homonymes.has(e.sub) ? `${e.sub} (${e.field})` : e.sub, field: e.field, dom: domaine(e.dom)[0], cats: e.cats,
+    types: Object.entries(e.types).sort((x, y) => y[1] - x[1]).slice(0, 3).map(([t, v]) => `${t} ${fmtK(v)}`).join(" ; "),
     montant: e.montant, part: e.montant / m, n: e.ids.size }));
-  const t = [tuile("Montant des actions classées", fmtCourt(m), `sur ${fmtCourt(m0)} au total (${fmtPart(m / m0)})`),
-    tuile("Nombre d'actions classées", fmtNombre(n), `sur ${fmtNombre(n0)} au total (${fmtPart(n / n0)})`),
-    tuile("Nombre d'actions financées classées", fmtNombre(f), "montant > 0"),
-    tuile("Moyenne par action financée", fmtCourt(m / f))];
-  if (o.tuileExtra) t.splice(1, 0, o.tuileExtra);
-  const doms = Object.values(DOMAINES).filter(([l]) => lignes.some(x => x.dom === l));
+  // Encadrés (tableau_thematique du script R)
+  const t = [tuile("Nombre d'actions total en cours", fmtNombre(n0)),
+    tuile("Nombre d'actions classées", fmtNombre(n), `${fmtPart(n / n0)} des actions en cours`)];
+  if (o.dd) {
+    const mDei = somme(o.dd.filter(r => r.oa_subfield != null));
+    t.push(tuile("Montant total des actions classées (Institut + DEI)", fmtCourt(m + mDei)),
+      tuile("Montant des actions classées financé par l'institut", fmtCourt(m), `sur ${fmtCourt(m0)} au total (${fmtPart(m / m0)})`),
+      tuile("Montant des actions classées financé par la DEI", fmtCourt(mDei), null, "jaune"));
+  } else t.push(tuile(o.financeur ? "Montant total des actions classées financé par la DEI" : "Montant total des actions classées",
+    fmtCourt(m), `sur ${fmtCourt(m0)} au total (${fmtPart(m / m0)})`));
+  const cats = [...D.ordreCat, "Non renseigné"].filter(c => lignes.some(l => l.cats[c]));
   return carte(titre, st, tuilesEl(t),
-    hbarres(lignes, { segments: l => [{ v: l.montant, c: l.c, t: l.dom }] }),
-    h("div", { class: "legende" }, doms.map(([l, c]) => h("span", { style: { "--c": c, "--b": CLAIRES.has(c) ? C.bleuf : "transparent" } }, l))),
+    hbarres(lignes, { segments: l => cats.map(c => ({ v: l.cats[c] || 0, c: D.couleurCat[c] || C.grisc, t: c })) }),
+    legendeCat(cats),
     tableau(lignes, [["", l => l.lib, "txt"], ["Field", l => l.field, "txt"], ["Domaine", l => l.dom, "txt"],
-      ["Montant", l => l.montant, fmtEuro], ["Part du montant classé", l => l.part, fmtPart], ["Nombre d'actions", l => l.n, fmtNombre]],
+      ["Montant", l => l.montant, fmtEuro], ["Part du montant classé", l => l.part, fmtPart], ["Nombre d'actions", l => l.n, fmtNombre],
+      ["Principaux types d'action", l => l.types, "txt"]],
       { lib: "Total général (actions classées)", 3: fmtEuro(m), 4: fmtPart(1), 5: fmtNombre(n) }));
 }
 
@@ -770,7 +856,7 @@ function carteFinanceur(titre, fin, nActions, seuil) {
   const dei = somme(fin.filter(f => f.financeur === "DEI")), nF = nFin(fin);
   return carte(titre, ["Instituts : fonds propres ; DEI : total de ses financements", seuilTxt("Financeurs", seuil)].filter(Boolean).join(" — "),
     tuilesEl([tuile("Montant total", fmtCourt(tot)), tuile("Nombre d'actions en cours", fmtNombre(nActions)),
-      tuile("Nombre d'actions financées", fmtNombre(nF), "montant > 0"), tuile("Moyenne par action financée", fmtCourt(tot / nF)),
+      tuile("Nombre d'actions financées", fmtNombre(nF), "montant > 0 €"), tuile("Moyenne par action financée", fmtCourt(tot / nF)),
       tuile("dont DEI", fmtCourt(dei), `${fmtPart(dei / tot)} du montant`, "jaune")]),
     vbarres(lignes, { couleur: l => l.lib === "DEI" ? C.jaune : C.bleuf }),
     tableau(lignes, [["", l => l.libAff, "txt"], ["Montant", l => l.montant, fmtEuro], ["Part du montant", l => l.part, fmtPart],
@@ -795,7 +881,7 @@ function carteInstitut(titre, fin) {
   return carte(titre, `D'après DEI-FINANCEMENTS : fonds propres des instituts ; effectifs ${D.tEff ? "de la table " + D.tEff : "fixes (paramètres du widget)"}`,
     tuilesEl([tuile("Montant total instituts", fmtCourt(totM)), tuile("Effectif total", fmtNombre(effTot), "chercheurs"),
       tuile("Moyenne pour 1000 chercheurs", fmtCourt(totM / effTot * 1000))]),
-    vdouble(reel, [{ nom: "Montant réel", val: l => l.montant, c: C.bleuf }, { nom: "Montant pour 1000 chercheurs", val: l => l.norm, c: C.bleuc }]),
+    vdouble(reel, [{ nom: "Montant réel", val: l => l.montant, c: C.bleuf }, { nom: "Montant pour 1000 chercheurs", val: l => l.norm, c: C.jaune }]),
     tableau(reel, [["", l => l.libAff, "txt"], ["Montant réel", l => l.montant, fmtEuro],
       ["Effectif chercheurs", l => l.eff, v => isFinite(v) ? fmtNombre(v) : "—"], ["Montant pour 1000 chercheurs", l => l.norm, fmtEuro]]));
 }
@@ -810,16 +896,22 @@ function carteDeiInst(titre, inst, cadre) {
   const g = {};
   for (const r of att) { const e = g[r.benef] = g[r.benef] || { lib: r.benef, montant: 0, ids: new Set() }; e.montant += r.montant; if (r.montant > 0) e.ids.add(r.id); }
   const lignes = Object.values(g).map(e => ({ ...e, libAff: D.lib(e.lib), part: e.montant / attribue, n: e.ids.size })).sort((a, b) => b.montant - a.montant);
-  return carte(titre, cadre ? `Focus : ${D.lib(cadre)}` : `Actions rattachées à un institut (colonne INSTITUT ; plusieurs : parts égales) — sans institut : catégories ${P.prefixeEnCours}… = en cours d'attribution, autres = transverse`,
+  return carte(titre, cadre ? `En jaune : ${libCNRS(cadre)}` : `Actions rattachées à un institut (colonne INSTITUT ; plusieurs : parts égales) — sans institut : catégories ${P.prefixeEnCours}… = en cours d'attribution, autres = transverse`,
     tuilesEl([tuile("Montant total DEI", fmtCourt(total)),
       tuile("Montant DEI fléché instituts", fmtCourt(attribue), `${fmtPart(attribue / total)} du montant DEI`, "jaune"),
       tuile("Nombre d'actions financées", fmtNombre(nAtt), `fléchées instituts, sur ${fmtNombre(nFin(d))} actions DEI`),
       tuile("Moyenne par action", fmtCourt(attribue / nAtt), "montant fléché / actions fléchées")]),
-    vbarres(lignes, { couleur: () => C.jaune, cadre: l => l.lib === cadre }),
+    vbarres(lignes, { couleur: l => cadre ? (l.lib === cadre ? C.jaune : C.bleuf) : C.jaune }),
     tableau(lignes, [["", l => l.libAff, "txt"], ["Montant DEI attribué", l => l.montant, fmtEuro],
       ["Part du montant attribué", l => l.part, fmtPart], ["Actions financées", l => l.n, fmtNombre]],
       { lib: "Total général", 1: fmtEuro(attribue), 2: fmtPart(1), 3: fmtNombre(nAtt) }));
 }
+
+// « CNRS Chimie » : nom de l'institut précédé de CNRS (la DEI garde son nom)
+const libCNRS = f => { if (f === "DEI") return D.lib(f); const l = String(D.lib(f)); return /^CNRS\s/i.test(l) ? l : `CNRS ${l}`; };
+
+// Titre de section (pleine largeur) avec une phrase d'explication
+const section = (titre, texte) => h("div", { class: "section" }, h("h3", {}, titre), texte ? h("p", {}, texte) : null);
 
 const enTete = (rows, col, dep) => {
   const r = dimension(rows, col, { deplier: dep });
@@ -830,6 +922,23 @@ const enTete = (rows, col, dep) => {
 // --------------------------------------------------------------------------
 // Vue 1 : toutes les actions (partie 1)
 // --------------------------------------------------------------------------
+// Catégories et types d'action (contenu de la slide « Catégories et types d'action »)
+function carteReferentiel() {
+  const cats = [...new Set(P.referentiel.map(r => r[0]))];
+  const colonnes = P.colonnesReferentiel.map(c => c.filter(x => cats.includes(x)));
+  const oubliees = cats.filter(c => !colonnes.flat().includes(c));
+  if (oubliees.length) colonnes[colonnes.length - 1].push(...oubliees);
+  const bloc = cat => { const c = P.couleursReferentiel[cat] || C.grisf;
+    return h("div", { class: "ref-cat" },
+      h("div", { class: "ref-titre" }, h("i", { style: { background: c, borderColor: CLAIRES.has(c) ? C.bleuf : "transparent" } }), cat),
+      P.referentiel.filter(r => r[0] === cat).map(r => h("div", { class: "ref-type" }, h("b", {}, r[1]), r[2] ? h("span", {}, r[2]) : null))); };
+  const sec = carteBrute("carte large", "Référentiel des catégories et types d'action", "Ce que recouvre chaque catégorie (contenu de la diapositive « Catégories et types d'action »)", [
+    h("details", { class: "ref" }, h("summary", {}, "Afficher le référentiel"),
+      h("div", { class: "ref-grille" }, colonnes.map(col => h("div", { class: "ref-col" }, col.map(bloc)))))]);
+  sec.querySelectorAll(".entete .btn-dl").forEach(b => b.remove());
+  return sec;
+}
+
 function vueGlobale() {
   const S = P.seuilsGlobal;
   const act = D.actions, fin = D.baseFin, inst = D.baseInst;
@@ -837,27 +946,34 @@ function vueGlobale() {
   const dei = somme(fin.filter(f => f.financeur === "DEI"));
   const c1 = enTete(act, "cat"), t1 = enTete(act, "type_cat"), i1 = enTete(inst, "benef");
   const base = { nUnivers: nA, nFinUnivers: nF };
+  const large = el => { el.classList.add("large"); return el; };
   const cartes = [
+    section("Chiffres clés", `Toutes les actions en cours ${P.annee} (table des actions) ; financement DEI d'après la table des financements`),
     carteBrute("carte large", `Toutes les actions — indicateurs clés ${P.annee}`, "Montants de la table des actions ; financement DEI d'après DEI-FINANCEMENTS", [
       tuilesEl([tuile("Montant", fmtCourt(somme(act))),
         tuile("Nombre d'actions en cours", fmtNombre(nA), "toutes les actions"),
-        tuile("Nombre d'actions financées", fmtNombre(nF), "montant > 0"),
+        tuile("Nombre d'actions financées", fmtNombre(nF), "montant > 0 €"),
         tuile("Moyenne par action financée", fmtCourt(somme(act) / nF)),
         tuile("Financement DEI", fmtCourt(dei), `${fmtPart(dei / somme(fin))} des financements`, "jaune"),
         tuile("1re catégorie", c1.lib, `${fmtPart(c1.part)} du montant`),
-        tuile("1er type d'action", t1.lib, `${fmtPart(t1.part)} du montant`),
         tuile("1er institut (DEI incluse)", D.lib(i1.lib), `${fmtPart(i1.montant / somme(fin))} des financements`)], true)]),
+    section("Catégories et types d'action", "Où va le budget : par catégorie, puis par type d'action"),
     carteDimension("Par catégorie d'action", act, "cat", { ...base, quoi: "Catégories", seuil: S.categorie,
       apres: r => typesParCat(act, r.lignes.map(l => l.lib)) }),
     carteDimension("Par type d'action", act, "type_cat", { ...base, quoi: "Types d'action", seuil: S.type_cat, libTotal: "Total général (tous types)" }),
     carteDimension(`Par type d'action — ${P.categorieOutils}`, act, "type", { ...base, quoi: "Types d'action", cats: [P.categorieOutils],
       libTotal: "Total général (tous types)", sousTitre: `Actions de la catégorie ${P.categorieOutils}` }),
+    carteReferentiel(),
+    section("Pays", "Montant de chaque action réparti à parts égales entre ses pays de coopération ; couleurs = catégories d'action"),
     carteDimension("Par pays", act, "pays", { ...base, deplier: true, quoi: "Pays", seuil: S.pays_cat, libTotal: "Total général (tous pays)",
-      sousTitre: "Toutes les actions" }),
-    carteThematique("Par thématique (subfield OpenAlex)", act, base)
+      sousTitre: "Actions ayant un ou plusieurs pays de coopération identifiés" }),
+    carteDimension("Par pays — 20 premiers pays", act, "pays", { ...base, deplier: true, quoi: "Pays", top: P.topPays, libTotal: "Total général (tous pays)",
+      sousTitre: `Toutes les actions, sans filtre de catégorie — ${P.topPays} premiers pays en montant` }),
+    section("Thématiques", "Classement OpenAlex du topic principal de chaque action (subfield)"),
+    large(carteThematique("Par thématique (subfield OpenAlex)", act, base))
   ];
-  const large = el => { el.classList.add("large"); return el; };
-  cartes.push(large(carteFinanceur("Par financeur (instituts et DEI)", fin, nA, S.financeur_inst)),
+  cartes.push(section("Financeurs et instituts", "Qui finance : fonds propres de chaque institut, financement DEI et sa répartition entre les instituts"),
+    large(carteFinanceur("Par financeur (instituts et DEI)", fin, nA, S.financeur_inst)),
     large(carteInstitut("Par institut CNRS : réel et normalisé pour 1000 chercheurs", fin)),
     large(carteDeiInst("Financement DEI attribué aux instituts", inst)));
   return cartes;
@@ -898,18 +1014,18 @@ function syntheseFinanceurs() {
     const I = indicateursFinanceur(f), estDEI = f === "DEI";
     return { lib: f, libAff: D.lib(f), montant: I.propre, dei: estDEI ? NaN : I.deiAtt, total: estDEI ? NaN : I.total,
       part: I.propre / I.budget, nC: I.nC, nF: I.nf, moy: I.propre / I.nf, outils: I.outils / I.propre,
-      nPays: I.pays.n, pays1: I.pays.lib, type1: I.type.lib };
+      nPays: I.pays.n, pays1: I.pays.lib };
   }).sort((a, b) => b.montant - a.montant);
   const eur = v => isFinite(v) ? fmtEuro(v) : "—";
   return carteBrute("carte large", `Indicateurs clés ${P.annee} — comparaison des financeurs`,
     "D'après DEI-FINANCEMENTS ; actions en cours = actions financées + actions portées non financées", [
     hbarres(lignes, { couleur: C.bleuf, segments: l => [{ v: l.montant, c: l.lib === "DEI" ? C.jaune : C.bleuf }] }),
-    tableau(lignes, [["", l => l.libAff, "txt"], ["Montant propre", l => l.montant, fmtEuro],
-      ["Montant attribué par la DEI", l => l.dei, eur], ["Montant total (propre + DEI)", l => l.total, eur],
+    tableau(lignes, [["", l => l.libAff, "txt"], ["Montant financé par l'institut", l => l.montant, fmtEuro],
+      ["Montant financé par la DEI", l => l.dei, eur], ["Montant total (Institut + DEI)", l => l.total, eur],
       ["Part du budget international", l => l.part, fmtPart],
       ["Actions en cours", l => l.nC, fmtNombre], ["Actions financées", l => l.nF, fmtNombre], ["Montant moyen par action financée", l => l.moy, fmtEuro],
       [`Part ${P.categorieOutils}`, l => l.outils, fmtPart],
-      ["Pays concernés", l => l.nPays, fmtNombre], ["1er pays", l => l.pays1, "txt"], ["1er type d'action", l => l.type1, "txt"]])]);
+      ["Pays concernés", l => l.nPays, fmtNombre], ["1er pays/zone", l => l.pays1, "txt"]])]);
 }
 function serieFinanceur(f, avecSynthese) {
   const I = indicateursFinanceur(f), d = I.d, dd = I.dd;
@@ -920,24 +1036,25 @@ function serieFinanceur(f, avecSynthese) {
   const nDD = nFin(dd);
   const tMontant = estDEI
     ? [tuile("Montant", fmtCourt(m), `${fmtPart(m / I.budget)} du budget international`)]
-    : [tuile("Montant propre", fmtCourt(m), `${fmtPart(m / I.budget)} du budget international`),
-       tuile("Montant attribué par la DEI", fmtCourt(I.deiAtt), `${fmtNombre(nDD)} actions`, "jaune"),
-       tuile("Montant total (propre + DEI)", fmtCourt(I.total), `dont ${fmtPart(I.deiAtt / I.total)} attribué par la DEI`)];
+    : [tuile("Montant financé par l'institut", fmtCourt(m), `${fmtPart(m / I.budget)} du budget international`),
+       tuile("Montant financé par la DEI", fmtCourt(I.deiAtt), `${fmtNombre(nDD)} actions`, "jaune"),
+       tuile("Montant total (Institut + DEI)", fmtCourt(I.total), `dont ${fmtPart(I.deiAtt / I.total)} attribué par la DEI`)];
   const attTot = somme(D.baseInst.filter(x => x.origine === "DEI attribué"));
-  const extra = estDEI ? null : tuile("Montant attribué par la DEI", fmtCourt(I.deiAtt), `${fmtNombre(nDD)} actions`, "jaune");
-  const base = { nUnivers: nU, nFinUnivers: nFU, tuileExtra: extra };
-  const lib = D.lib(f);
+  const extra = estDEI ? null : tuile("Montant financé par la DEI", fmtCourt(I.deiAtt), `${fmtNombre(nDD)} actions`, "jaune");
+  const libFin = estDEI ? "Nombre d'actions financées" : "Nombre d'actions financées par l'institut";
+  const base = { nUnivers: nU, nFinUnivers: nFU, tuileExtra: extra, financeur: true, libFinancees: libFin };
+  const lib = libCNRS(f);
   const pct = v => `${fmtPart(v / m)} du montant`;
-  const cartes = [];
-  if (avecSynthese) cartes.push(syntheseFinanceurs());
-  cartes.push(carteBrute("carte large", `${lib} — indicateurs clés ${P.annee}`, "D'après DEI-FINANCEMENTS", [
-      tuilesEl([...tMontant, tuile("Nombre d'actions en cours", fmtNombre(nU)),
-        tuile("Nombre d'actions financées", fmtNombre(I.nf), "montant > 0"), tuile("Moyenne par action financée", fmtCourt(m / I.nf)),
-        tuile(`Part ${P.categorieOutils}`, fmtPart(I.outils / m), "du montant propre"),
+  const cartes = [section(`${lib} — chiffres clés`, estDEI ? "Tous les financements de la DEI (table des financements)"
+    : "Fonds propres de l'institut (table des financements) et financement DEI attribué à ses unités")];
+  cartes.push(carteBrute("carte large", `${lib} — indicateurs clés ${P.annee}`, "D'après la table des financements", [
+      tuilesEl([...tMontant, tuile("Nombre d'actions total en cours", fmtNombre(nU)),
+        tuile(libFin, fmtNombre(I.nf), "montant > 0 €"),
         estDEI ? tuile("Montant DEI fléché instituts", fmtCourt(attTot), `${fmtPart(attTot / m)} du montant DEI`, "jaune") : null,
         tuile("Pays concernés", fmtNombre(I.pays.n), "toutes actions"),
-        tuile("1er pays", I.pays.lib, `${fmtCourt(I.pays.montant)} — ${pct(I.pays.montant)}`),
-        tuile("1er type d'action", I.type.lib, pct(I.type.montant)), tuile("1er secteur DEI", I.sect.lib, pct(I.sect.montant))], true)]),
+        tuile("1er pays/zone", I.pays.lib, `${fmtCourt(I.pays.montant)} — ${pct(I.pays.montant)}`),
+        tuile("1er secteur DEI", I.sect.lib, pct(I.sect.montant))], true)]),
+    section(estDEI ? "Budget de la DEI" : `Budget de ${lib} (fonds propres)`, "Actions portées ou financées, par catégorie, type, secteur, pays et thématique"),
     carteDimension(`${lib} — par catégorie d'action`, d, "cat", { ...base, quoi: "Catégories", seuil: s("categorie"),
       apres: r => typesParCat(d, r.lignes.map(l => l.lib)) }),
     carteDimension(`${lib} — par type d'action`, d, "type_cat", { ...base, quoi: "Types d'action", seuil: s("type_cat"), libTotal: "Total général (tous types)" }),
@@ -945,21 +1062,25 @@ function serieFinanceur(f, avecSynthese) {
       sousTitre: "Toutes les actions, sans filtre de catégorie" }),
     carteDimension(`${lib} — par pays, toutes actions`, d, "pays", { ...base, deplier: true, quoi: "Pays", seuil: s("pays_tout"), top: P.topPays,
       libTotal: "Total général (tous pays)", sousTitre: `Toutes les actions, sans filtre de catégorie — ${P.topPays} premiers pays en montant` }),
-    carteThematique(`${lib} — par thématique (subfield OpenAlex)`, d, base));
+    carteThematique(`${lib} — par thématique (subfield OpenAlex)`, d, { ...base, dd: estDEI ? null : dd }));
   if (estDEI) cartes.push(
     carteDimension(`${lib} — par pays, ${P.categorieAfrique}`, d, "pays", { ...base, deplier: true, quoi: "Pays", seuil: s("pays_afrique"),
       cats: [P.categorieAfrique], libTotal: "Total général (tous pays)", sousTitre: `Actions de la catégorie ${P.categorieAfrique}` }),
     carteDimension(`${lib} — par pays, autres actions`, d, "pays", { ...base, deplier: true, quoi: "Pays", seuil: s("pays_autres"),
       sauf: [P.categorieAfrique], libTotal: "Total général (tous pays)", sousTitre: `Toutes les actions hors ${P.categorieAfrique}` }));
   if (!estDEI && dd.length) {
-    const b2 = { nUnivers: distincts(dd), nFinUnivers: nDD, couleur: C.jaune, seuil: 0 };
-    const l2 = `${lib} — financement DEI attribué`;
-    cartes.push(
+    // Financement DEI à destination des unités de l'institut (même ordre que la présentation)
+    const b2 = { nUnivers: distincts(dd), nFinUnivers: nDD, couleur: C.bleuf, seuil: 0, financeur: true,
+                 libMontant: `Financement DEI à destination des unités de ${lib}` };
+    const l2 = `Financement DEI à destination de ${lib}`;
+    cartes.push(section(l2, `Financement DEI attribué aux actions portées par ${lib} (partagé à parts égales quand plusieurs instituts portent l'action)`),
+      (c => { c.classList.add("large"); return c; })(carteDeiInst("Répartition du financement DEI par institut", D.baseInst, f)),
       carteDimension(`${l2} — par type d'action`, dd, "type_cat", { ...b2, quoi: "Types d'action", libTotal: "Total général (tous types)" }),
       carteDimension(`${l2} — par pays`, dd, "pays", { ...b2, deplier: true, quoi: "Pays", top: P.topPays, libTotal: "Total général (tous pays)",
         sousTitre: `Toutes les actions — ${P.topPays} premiers pays en montant` }),
-      (c => { c.classList.add("large"); return c; })(carteDeiInst("Financement DEI attribué aux instituts", D.baseInst, f)));
+      carteThematique(`${l2} — par thématique (subfield OpenAlex)`, dd, { nUnivers: distincts(dd), financeur: true }));
   }
+  if (avecSynthese) cartes.push(section("Comparaison de tous les financeurs", "Les mêmes indicateurs pour chaque institut et pour la DEI"), syntheseFinanceurs());
   return cartes;
 }
 
@@ -968,7 +1089,7 @@ function serieFinanceur(f, avecSynthese) {
 // --------------------------------------------------------------------------
 P.colonnesEnCours = ["EN COURS", "OUTILS EN COURS"];   // première colonne trouvée = filtre des lignes
 P.maxLignesAffichees = 1000;
-const TD = { filtres: {}, recherche: "", tri: null };
+const TDS = { actions: { filtres: {}, recherche: "", tri: null }, financements: { filtres: {}, recherche: "", tri: null } };
 const vraiG = v => v === true || v === 1 || (typeof v === "string" && /^(oui|vrai|true|1|x)$/i.test(v.trim()));
 function texteCellule(v, type) {
   if (v == null) return "";
@@ -992,11 +1113,13 @@ function testFiltre(f, v, txt) {
   }
   return sansAccent(txt).includes(sansAccent(q));
 }
-function vueDonnees() {
-  const B = D.brut;
-  if (!B) return [h("div", { class: "erreur" }, "Table des actions non lue.")];
+// cle : « actions » (lignes en cours seulement) ou « financements » (toutes les lignes)
+function vueDonnees(cle) {
+  const TD = TDS[cle], estActions = cle === "actions";
+  const B = estActions ? D.brut : D.brutF;
+  if (!B) return [h("div", { class: "erreur" }, `Table des ${cle} non lue.`)];
   const cols = B.colonnes.map((c, j) => ({ ...c, j }));
-  const iEnCours = (() => { for (const nom of P.colonnesEnCours) { const k = cols.findIndex(c => norm(c.label) === norm(nom)); if (k >= 0) return k; } return -1; })();
+  const iEnCours = !estActions ? -1 : (() => { for (const nom of P.colonnesEnCours) { const k = cols.findIndex(c => norm(c.label) === norm(nom)); if (k >= 0) return k; } return -1; })();
   const lignes = [];
   for (let i = 0; i < B.n; i++) if (iEnCours < 0 || vraiG(B.valeurs[iEnCours][i])) lignes.push(i);
   const txt = (i, c) => texteCellule(B.valeurs[c.j][i], c.type);
@@ -1030,14 +1153,17 @@ function vueDonnees() {
     const cell = (i, c) => { const v = B.valeurs[c.j][i]; let t = typeof v === "number" && !/^Date/.test(c.type || "") ? String(v).replace(".", ",") : txt(i, c);
       t = t.replace(/[\u00a0\u202f]/g, " "); return /[;"\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
     const csv = [cols.map(c => /[;"]/.test(c.label) ? `"${c.label.replace(/"/g, '""')}"` : c.label).join(";"), ...l.map(i => cols.map(c => cell(i, c)).join(";"))].join("\r\n");
-    enregistrer(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }), `${P.annee}_tableau_des_actions_en_cours.csv`);
+    enregistrer(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }),
+      estActions ? `${P.annee}_table_des_actions_en_cours.csv` : `${P.annee}_table_des_financements.csv`);
   };
-  const effacer = () => { TD.filtres = {}; TD.recherche = ""; TD.tri = null; afficher(); };
+  const effacer = () => { TD.filtres = {}; TD.recherche = ""; TD.tri = null; afficher(); };   // TD = état de cet onglet
   dessiner();
   const nomEnCours = iEnCours >= 0 ? cols[iEnCours].label : null;
-  const sec = carteBrute("carte large carte-donnees", `Tableau des actions — ${D.tA}`,
-    nomEnCours ? `Lignes dont la colonne « ${nomEnCours} » est vraie. Un filtre par colonne (texte contenu, ou >, <, >=, <=, = pour les nombres, « vide », « non vide »), une recherche dans toutes les colonnes ; clic sur un en-tête pour trier.`
-               : "⚠ Colonne « EN COURS » introuvable : toutes les lignes sont affichées.", [
+  const modeEmploi = "Un filtre par colonne (texte contenu, ou >, <, >=, <=, = pour les nombres, « vide », « non vide »), une recherche dans toutes les colonnes ; clic sur un en-tête pour trier.";
+  const sec = carteBrute("carte large carte-donnees", estActions ? `Table des actions — ${D.tA}` : `Table des financements — ${D.tF}`,
+    !estActions ? `Toutes les lignes de la table source. ${modeEmploi}`
+      : nomEnCours ? `Lignes dont la colonne « ${nomEnCours} » est vraie. ${modeEmploi}`
+      : `⚠ Colonne « EN COURS » introuvable : toutes les lignes sont affichées. ${modeEmploi}`, [
     h("div", { class: "outils-donnees" },
       h("input", { type: "search", placeholder: "Rechercher dans toutes les colonnes", value: TD.recherche, style: { width: "min(100%, 22rem)" },
         oninput: e => { TD.recherche = e.target.value; dessiner(); } }),
@@ -1052,15 +1178,23 @@ function vueDonnees() {
 // ============================================================================
 // 7. ORCHESTRATION
 // ============================================================================
-const VUES = { global: "Toutes les actions", financeur: "Par financeur", donnees: "Tableau des actions" };
+const VUES = { global: "Vue d'ensemble", financeur: "Par financeur", actions: "Table des actions", financements: "Table des financements" };
 
 function barreOutils() {
   const o = document.getElementById("outils"); o.replaceChildren();
   const sel = (lib, valeur, choix, maj) => h("label", {}, lib, h("select", { onchange: e => { maj(e.target.value); afficher(); } },
     choix.map(([v, l]) => h("option", { value: v, selected: v === valeur || null }, l))));
-  if (etat.vue === "financeur")
-    o.append(sel("Financeur", etat.financeur, financeurs().map(f => [f, D.lib(f)]), v => etat.financeur = v));
+  if (etat.vue === "financeur") {
+    const s = sel("Financeur :", etat.financeur, financeurs().map(f => [f, f === "DEI" ? "DEI" : libCNRS(f)]), v => etat.financeur = v);
+    s.classList.add("choix-financeur"); o.append(s);
+  }
   o.append(h("button", { class: "petit", title: "Relire les tables Grist", onclick: () => demarrer(true) }, "↻ Actualiser"));
+  o.append(h("details", { class: "aide" }, h("summary", {}, "ℹ Mode d'emploi"), h("ul", {},
+    h("li", {}, "« Vue d'ensemble » : toutes les actions ; « Par financeur » : choisir un institut ou la DEI dans la liste."),
+    h("li", {}, "« Table des actions » et « Table des financements » : les deux tables sources, filtrables et téléchargeables."),
+    h("li", {}, "Sur chaque graphique : ⤢ pour l'agrandir, ⬇ PNG pour l'image, ⬇ CSV pour les données ; « Tableau des données » sous le graphique."),
+    h("li", {}, "Survoler une barre affiche son montant exact ; les calculs suivent les règles du script R (voir « Colonnes lues » en haut)."),
+    h("li", {}, "Les chiffres se mettent à jour quand les tables Grist changent ; « ↻ Actualiser » force la relecture."))));
   if (window.grist && grist.setOption)
     o.append(h("button", { class: "petit", title: "Ouvrir ce widget sur cette vue par défaut",
       onclick: async e => { try { await grist.setOption("vue", etat.vue); e.target.textContent = "✓ Vue par défaut enregistrée"; }
@@ -1106,7 +1240,8 @@ function afficher() {
   const y = window.scrollY;
   let cartes;
   try {
-    cartes = etat.vue === "financeur" ? serieFinanceur(etat.financeur, true) : etat.vue === "donnees" ? vueDonnees() : vueGlobale();
+    cartes = etat.vue === "financeur" ? serieFinanceur(etat.financeur, true)
+      : etat.vue === "actions" || etat.vue === "financements" ? vueDonnees(etat.vue) : vueGlobale();
   } catch (err) { console.error(err); cartes = [h("div", { class: "erreur" }, "Erreur de calcul : " + err.message)]; }
   app.replaceChildren(...cartes);
   window.scrollTo(0, y);
@@ -1136,6 +1271,7 @@ let premier = true;
 grist.ready({ requiredAccess: "full", allowSelectBy: false });
 function lancer(opts) {
   OPTIONS = opts || {};
+  if (premier && OPTIONS.vue === "donnees") OPTIONS.vue = "actions";   // ancien nom de l'onglet
   if (premier && OPTIONS.vue && VUES[OPTIONS.vue]) etat.vue = OPTIONS.vue;
   if (premier) { premier = false; demarrer(); }
 }
