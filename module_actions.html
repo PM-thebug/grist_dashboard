@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Actions internationales CNRS (2026)</title>
+<title>Actions internationales — une ligne par action</title>
 <!-- API des widgets personnalisés Grist (sur une instance auto-hébergée : https://<votre-instance>/grist-plugin-api.js) -->
 <script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
 <style>
@@ -24,6 +24,24 @@ input[type=search] { max-width: 260px; }
 select.actif, input.actif { border-color: var(--bleuf); box-shadow: 0 0 0 1px var(--bleuf); }
 button { font: inherit; border: 1px solid var(--ligne); background: #fff; color: var(--texte); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
 button:hover { border-color: var(--grisf); }
+.filtre { position: relative; }
+button.choix { max-width: 280px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+button.choix b { color: var(--doux); font-weight: 600; }
+button.actif, .choix.actif { border-color: var(--bleuf); box-shadow: 0 0 0 1px var(--bleuf); background: #fffbe0; }
+.panneau { position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; width: min(360px, 90vw); background: #fff;
+  border: 1px solid var(--ligne); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 40, 75, .18); padding: 8px; }
+.panneau .cherche { width: 100%; max-width: none; margin-bottom: 6px; }
+.actions-panneau { display: flex; gap: 6px; margin-bottom: 6px; }
+.actions-panneau button { font-size: 12.5px; padding: 3px 8px; }
+.opts { max-height: 300px; overflow: auto; }
+label.opt { display: flex; align-items: center; gap: 8px; padding: 3px 4px; border-radius: 4px; cursor: pointer; color: var(--texte); font-weight: 400; }
+label.opt:hover { background: var(--grisc); }
+label.opt span { flex: 1; }
+label.opt small { color: var(--doux); font-variant-numeric: tabular-nums; }
+label.opt.vide-opt { color: #9aa7b3; }
+.actifs { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin: 6px 0 10px; }
+.barre-outils { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-bottom: 8px; }
+.astuce { color: var(--doux); font-size: 12.5px; }
 .etat { padding: 8px 16px 0; color: var(--doux); font-size: 12.5px; }
 main { padding: 12px 16px 32px; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr)); }
 .carte { background: var(--carte); border: 1px solid var(--ligne); border-radius: 10px; padding: 14px 16px; min-width: 0; }
@@ -44,6 +62,19 @@ main { padding: 12px 16px 32px; display: grid; gap: 14px; grid-template-columns:
 .barres .ligne { display: contents; cursor: pointer; }
 .barres .ligne:hover .lib { text-decoration: underline; }
 .barres .ligne.choisi .lib { font-weight: 700; }
+.barres.doubles { grid-template-columns: minmax(90px, 30%) 1fr; gap: 7px 8px; }
+.paire { display: grid; gap: 2px; min-width: 0; }
+.double { display: grid; grid-template-columns: 1fr 64px; gap: 6px; align-items: center; cursor: pointer; }
+.double .piste { height: 14px; }
+.double .val { font-size: 12.5px; color: var(--doux); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.double:hover .seg { filter: brightness(.92); }
+.double.estompe { opacity: .35; }
+.double.choisi .val { font-weight: 700; color: var(--texte); }
+.bascule { display: inline-flex; margin-left: auto; }
+.bascule button { border-radius: 0; font-size: 13px; padding: 4px 10px; }
+.bascule button:first-child { border-radius: 6px 0 0 6px; } .bascule button:last-child { border-radius: 0 6px 6px 0; margin-left: -1px; }
+.bascule button.actif { background: var(--bleuf); color: #fff; border-color: var(--bleuf); box-shadow: none; }
+.barres .ligne.estompe .piste, .barres .ligne.estompe .lib, .barres .ligne.estompe .val { opacity: .35; }
 .legende { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 13px; }
 .legende span::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 5px; vertical-align: -1px; background: var(--c); border: 1px solid var(--b, transparent); }
 .note { margin: 6px 0 0; font-size: 12.5px; color: var(--doux); }
@@ -65,8 +96,7 @@ tbody tr:nth-child(odd) { background: #f3f4f7; }
 </style>
 </head>
 <body>
-<header><h1>Actions internationales — une ligne par action</h1><small id="sous-titre"></small></header>
-<div class="filtres" id="filtres"></div>
+<header><h1 id="titre">Actions internationales CNRS (2026)</h1></header>
 <div class="etat" id="etat"></div>
 <main id="app"><div class="attente large">Chargement de la table des actions…</div></main>
 <script>
@@ -74,16 +104,20 @@ tbody tr:nth-child(odd) { background: #f3f4f7; }
 // ============================================================================
 // PARAMÈTRES COMMUNS (identiques dans les trois modules)
 // ============================================================================
-const VERSION = "9 déc. 2026 · v1.3";
+const VERSION = "9 déc. 2026 · v1.7";
 const P = {
   // Colonnes de la table des actions (libellé Grist ; le widget ignore casse, accents et ponctuation)
   colonnes: { action: "ACTION", categorie: "CATEGORIE D'ACTION", type: "TYPE D'ACTION", institut: "INSTITUT",
     institutNom: "INSTITUT_NOM", secteur: "SECTEUR DEI", acronyme: "ACRONYME", porteur: "NOM PORTEUR",
     partenaires: "PARTENAIRE(S)", pays: "PAYS", codePays: "CODE PAYS", ville: "VILLE", titre: "TITRE (FR)",
     unite: "UNITE PORTEUR", tutelle: "TUTELLE UNITE  PORTEUR", montant: "MONTANT (2026)",
-    debut: "DEBUT", fin: "FIN", subfield: "OA_subfield" },
+    debut: "DEBUT", fin: "FIN", subfield: "OA_subfield", source: "SOURCE FINANCEMENT" },
   colonneEnCours: "ACTIONS EN COURS",   // seules les actions dont cette colonne vaut…
   valeurEnCours: "OUI",                 // …cette valeur sont gardées (casse et espaces ignorés)
+  // Effectifs de chercheurs par institut (code), pour les montants « pour 1000 chercheurs ».
+  // Si le document Grist contient une table dont le nom contient « EFFECTIF », avec les colonnes
+  // « institut » et « effectif », ses valeurs remplacent celles-ci.
+  effectifs: { INSIS: 918, INSB: 2356, INSHS: 1665, INS2I: 599, INSU: 914, IN2P3: 512, INC: 1444, INSMI: 421, INP: 1190, INEE: 698 },
   top: 20,                // barres affichées dans les classements
   lignesParPage: 50,      // lignes du tableau affichées avant « Afficher plus »
   categorieAfrique: "PLAN AFRIQUE",
@@ -152,8 +186,8 @@ function annee(v) { return typeof v === "number" && v > 1e5 ? new Date(v * 1000)
 // ============================================================================
 async function lireMeta() {
   try {
-    const t = await delai(grist.docApi.fetchTable("_grist_Tables"), "métadonnées", 15000);
-    const c = await delai(grist.docApi.fetchTable("_grist_Tables_column"), "métadonnées", 15000);
+    const t = await delai(grist.docApi.fetchTable("_grist_Tables"), "métadonnées", 60000);
+    const c = await delai(grist.docApi.fetchTable("_grist_Tables_column"), "métadonnées", 60000);
     const tid = {}; t.id.forEach((id, i) => tid[id] = t.tableId[i]);
     const parId = {}; c.id.forEach((id, i) => parId[id] = c.colId[i]);
     const cols = {};
@@ -186,19 +220,61 @@ async function charger(options) {
     if ([P.colonnes.action, P.colonnes.categorie, P.colonnes.montant].every(n => trouver(cs, n))) { tA = t; break; } } catch (e) {} }
   if (!tA) throw new Error(`Table des actions introuvable : il faut une table avec les colonnes ${P.colonnes.action}, ${P.colonnes.categorie} et ${P.colonnes.montant}.\n` +
     "Vérifier que le widget a l'« Accès complet au document ». Tables vues : " + tables.join(", "));
+  let effectifs = { ...P.effectifs }, tEff = null;
+  for (const t of tables.filter(t => /EFFECTIF/i.test(t))) { try {
+    const cs = await colsDe(t), ci = trouver(cs, "institut"), ce = trouver(cs, "effectif"); if (!ci || !ce) continue;
+    const d = await tableG(t), lu = {};
+    d[ci.colId].forEach((c, i) => { const e = enNombre(d[ce.colId][i]); if (c && e > 0) lu[squish(c).toUpperCase()] = e; });
+    if (Object.keys(lu).length) { effectifs = lu; tEff = t; break; } } catch (e) {} }
   etape(`Lecture de la table ${tA}…`);
   const cols = await colsDe(tA), data = await tableG(tA), n = data.id.length;
   etape(`Préparation de ${n} lignes…`);
+  // Colonne « nom » d'une table liée : colonne affichée si connue, sinon la première colonne de texte
+  // dont le libellé évoque un nom (NOM, NAME, LIBELLE, INTITULE, TITRE…), sinon la première colonne de texte
+  const nomsTables = {};
+  async function nomsDe(table, visible) {
+    const k = table + "|" + (visible || "");
+    if (nomsTables[k]) return nomsTables[k];
+    const cible = await tableG(table);
+    let col = visible && cible[visible] ? visible : null;
+    if (!col) {
+      const cands = (meta && meta[table] ? meta[table].map(c => [c.colId, c.label]) : Object.keys(cible).map(k => [k, k]))
+        .filter(([id]) => id !== "id" && id !== "manualSort" && !id.startsWith("gristHelper") && Array.isArray(cible[id]) &&
+          cible[id].some(v => typeof v === "string" && v.trim()));
+      col = (cands.find(([id, lb]) => /NOM|NAME|LIBELL|INTITUL|TITRE|LABEL/.test(norm(lb + " " + id))) || cands[0] || [null])[0];
+    }
+    const m = new Map(cible.id.map((id, i) => [id, col ? cible[col][i] : String(id)]));
+    nomsTables[k] = { m, col };
+    return nomsTables[k];
+  }
+  // Valeurs encodées par Grist : ["L", …] liste, ["R", table, id] référence, ["r", table, [ids]] liste de références
+  const refsLues = new Set();
+  async function decoder(v) {
+    if (!Array.isArray(v)) return v;
+    if (v[0] === "R" && typeof v[1] === "string") { const t = await nomsDe(v[1]); refsLues.add(`${v[1]}.${t.col}`); return t.m.get(v[2]) ?? null; }
+    if (v[0] === "r" && typeof v[1] === "string") { const t = await nomsDe(v[1]); refsLues.add(`${v[1]}.${t.col}`);
+      return ["L", ...[].concat(v[2] || []).map(id => t.m.get(id)).filter(x => x != null)]; }
+    if (v[0] === "L") { const out = ["L"]; for (const x of v.slice(1)) out.push(await decoder(x)); return out; }
+    return v;
+  }
   const lire = async c => {
     let brut = data[c.colId] || new Array(n).fill(null);
     const m = /^Ref(List)?:(.+)$/.exec(c.type || "");
-    // Référence : valeurs affichées lues dans la colonne d'affichage que Grist joint à la table
-    // (évite de télécharger les tables référencées, souvent volumineuses)
-    if (m && c.display && data[c.display]) return data[c.display];
-    if (m && c.visible) try {
-      const cible = await tableG(m[2]), ref = new Map(cible.id.map((id, i) => [id, cible[c.visible][i]]));
-      brut = brut.map(v => Array.isArray(v) ? ["L", ...v.filter(x => typeof x === "number").map(x => ref.get(x))] : typeof v === "number" ? ref.get(v) : v);
-    } catch (e) {}
+    // Référence : 1) colonne d'affichage que Grist joint à la table (le plus rapide) ;
+    // 2) sinon, noms lus dans la table liée
+    if (m) {
+      const disp = c.display && data[c.display];
+      if (disp && disp.some(v => v != null && typeof v !== "number")) { refsLues.add(`${c.label} (affichage)`); return disp; }
+      try {
+        const t = await nomsDe(m[2], c.visible); refsLues.add(`${c.label} → ${m[2]}.${t.col}`);
+        return brut.map(v => Array.isArray(v) ? ["L", ...v.filter(x => typeof x === "number").map(x => t.m.get(x)).filter(x => x != null)]
+          : typeof v === "number" ? (v ? t.m.get(v) ?? null : null) : v);
+      } catch (e) { return brut; }
+    }
+    // Colonne de type Any (formule) contenant des enregistrements ["R", …] : décodés aussi
+    if (brut.some(v => Array.isArray(v) && (v[0] === "R" || v[0] === "r" || (v[0] === "L" && v.some(x => Array.isArray(x)))))) {
+      const out = []; for (const v of brut) out.push(await decoder(v)); return out;
+    }
     return brut;
   };
   const val = {}, manquantes = [];
@@ -211,7 +287,20 @@ async function charger(options) {
   if (cEC) { colEnCours = cEC.label;
     enCours = (await lire(cEC)).map(v => v === true || squish(v ?? "").toUpperCase() === P.valeurEnCours.toUpperCase()); }
   // Une action = un objet ; listes découpées une fois pour toutes
-  const actions = [];
+  const actions = [], nomInst = {};          // code institut -> nom (d'après INSTITUT / INSTITUT_NOM)
+  for (let i = 0; i < n; i++) {
+    const cs = liste(val.institut[i]).map(x => x.replace(/\(.*\)/, "").trim()), ns = liste(val.institutNom[i]);
+    if (cs.length === ns.length) cs.forEach((c, k) => nomInst[c.toUpperCase()] = nomInst[c.toUpperCase()] || ns[k]);
+  }
+  const nomDe = code => nomInst[code] || code;
+  // SOURCE FINANCEMENT : « INC », « INSHS, INSHS (INFRA) », « INC (DEI) », « DEI »… Le montant est réparti
+  // à parts égales entre les sources ; les parts « (DEI) » et « DEI » vont à la DEI, les autres à l'institut.
+  const financeurs = (src, montant) => {
+    const es = liste(src).map(squish).filter(Boolean), part = {};
+    for (const e of es) { const k = /\bDEI\b/i.test(e) ? "DEI" : nomDe(e.replace(/\(.*\)/, "").trim().toUpperCase());
+      part[k] = (part[k] || 0) + montant / es.length; }
+    return part;
+  };
   for (let i = 0; i < n; i++) {
     if (!enCours[i]) continue;
     const v = r => val[r][i], txt = r => { const x = v(r); return Array.isArray(x) ? liste(x).join(", ") : (x == null ? "" : squish(x)); };
@@ -221,33 +310,47 @@ async function charger(options) {
       instituts: inst.length ? inst : uniques(liste(v("institut")).map(x => x.replace(/\(.*\)/, "").trim())),
       secteurs: uniques(liste(v("secteur"))), porteur: txt("porteur"), unite: txt("unite"), tutelles: uniques(liste(v("tutelle"))),
       montant: enNombre(v("montant")), debut: annee(v("debut")), fin: annee(v("fin")), subfield: txt("subfield"),
-      pays: liste(v("pays")), codes: liste(v("codePays")), partenaires: liste(v("partenaires")), villes: liste(v("ville")) });
+      pays: liste(v("pays")), codes: liste(v("codePays")), partenaires: liste(v("partenaires")), villes: liste(v("ville")),
+      source: txt("source"), partFin: financeurs(v("source"), enNombre(v("montant"))) });
+    const a = actions[actions.length - 1]; a.financeursInst = Object.keys(a.partFin).filter(k => k !== "DEI");
   }
-  return { tA, n, colEnCours, manquantes, actions };
+  const effNom = {}; for (const [c, e] of Object.entries(effectifs)) effNom[nomDe(c)] = e;
+  return { tA, n, colEnCours, manquantes, actions, refs: [...refsLues], meta: !!meta, effNom, tEff };
 }
 
 // ============================================================================
 // FILTRES, INDICATEURS, GRAPHIQUES, TABLEAU
 // ============================================================================
 let D = null;                                         // données lues
-const F = { recherche: "" };                          // filtres actifs : { cle: valeur }
-const TAB = { tri: null, filtres: {}, page: 1, ouvert: false, toutes: false };   // état du tableau (replié par défaut)
+const F = {};                                         // filtres actifs : { cle: Set des valeurs choisies }
+let RECHERCHE = "";                                   // recherche libre
+let OUVERT = null;                                    // liste de filtre dépliée
+const choix = cle => F[cle] || (F[cle] = new Set());
+const TAB = { tri: null, filtres: {}, page: 1, toutes: false };   // état du tableau (toujours affiché)
+let TOUTES = [], UTILISES = new Set(), NUM = 0;    // toutes les lignes ; filtres présents sur un graphique ; n° de liste
 let couleurCat = {};
 
 function ordonnerCategories(actions) {
   const m = {}; for (const a of actions) m[a.categorie] = (m[a.categorie] || 0) + a.montant;
   couleurCat = {}; Object.keys(m).sort((x, y) => m[y] - m[x]).forEach((c, i) => couleurCat[c] = PALETTE[i % PALETTE.length]);
 }
-// Une ligne passe les filtres si chaque filtre actif correspond (valeurs multiples : l'une d'elles)
-function passe(l) {
+// Une ligne passe si, pour chaque filtre actif, l'une de ses valeurs fait partie des valeurs choisies
+// (plusieurs valeurs cochées dans un filtre = OU ; plusieurs filtres = ET).
+// sauf : filtre ignoré, pour calculer les choix encore possibles dans ce filtre (filtres connectés)
+function passe(l, sauf) {
   for (const f of MODULE.filtres) {
-    const x = F[f.cle]; if (!x) continue;
-    const v = f.valeur(l); if (Array.isArray(v) ? !v.includes(x) : v !== x) return false;
+    if ([].concat(sauf).includes(f.cle)) continue;
+    const x = F[f.cle]; if (!x || !x.size) continue;
+    const v = f.valeur(l); if (Array.isArray(v) ? !v.some(y => x.has(y)) : !x.has(v)) return false;
   }
-  if (F.recherche) { const q = sansAccent(F.recherche);
+  if (RECHERCHE) { const q = sansAccent(RECHERCHE);
     if (!MODULE.colonnes.some(c => sansAccent(texte(c.v(l))).includes(q))) return false; }
   return true;
 }
+// Lignes d'un graphique filtrant sur « cle » : tous les filtres sauf le sien, pour que ses barres
+// restent visibles et qu'on puisse en choisir plusieurs (les barres non choisies sont estompées)
+const L = cle => TOUTES.filter(l => passe(l, cle));
+const basculer = (cle, v) => { const s = choix(cle); s.has(v) ? s.delete(v) : s.add(v); TAB.page = 1; rendre(); };
 // Classement : agrège valeur(l) par clé ; plusieurs clés = parts égales (comme le script R)
 function classement(lignes, cles, valeur, { top = P.top, segments } = {}) {
   const g = new Map();
@@ -260,18 +363,64 @@ function classement(lignes, cles, valeur, { top = P.top, segments } = {}) {
   const tout = [...g.values()].sort((a, b) => b.v - a.v);
   return { lignes: top ? tout.slice(0, top) : tout, total: tout.length };
 }
-function barres(r, { fmt = fmtCourt, filtre, couleur = () => C.bleuf, segments = false } = {}) {
+function barres(r, opts = {}) {
+  const f = opts.filtre && MODULE.filtres.find(x => x.cle === opts.filtre);
+  if (!f) return barresSeules(r, opts);
+  UTILISES.add(f.cle);
+  return h("div", {}, h("div", { class: "barre-outils" }, boutonFiltre(f), h("span", { class: "astuce" }, "ou cliquer sur les barres (plusieurs choix possibles)")),
+    barresSeules(r, opts));
+}
+function barresSeules(r, { fmt = fmtCourt, filtre, couleur = () => C.bleuf, segments = false } = {}) {
   if (!r.lignes.length) return h("p", { class: "vide" }, "Aucune donnée pour ces filtres.");
   const max = Math.max(...r.lignes.map(l => l.v)) || 1;
   const cats = Object.keys(couleurCat);
   return h("div", { class: "barres" }, r.lignes.map(l => h("div", {
-      class: "ligne" + (filtre && F[filtre] === l.lib ? " choisi" : ""), title: filtre ? "Cliquer pour filtrer" : null,
-      onclick: filtre ? () => { F[filtre] = F[filtre] === l.lib ? "" : l.lib; TAB.page = 1; rendre(); } : null },
+      class: "ligne" + (filtre && choix(filtre).has(l.lib) ? " choisi" : filtre && choix(filtre).size ? " estompe" : ""), title: filtre ? "Cliquer pour ajouter ou retirer ce filtre" : null,
+      onclick: filtre ? () => basculer(filtre, l.lib) : null },
     h("div", { class: "lib" }, l.lib),
     h("div", { class: "piste" }, (segments ? cats.filter(c => l.seg[c] > 0).map(c => [c, l.seg[c], couleurCat[c]]) : [[l.lib, l.v, couleur(l)]])
       .map(([t, v, c]) => h("div", { class: "seg" + (CLAIRES.has(c) ? " clair" : ""), title: `${t} — ${fmt(v)}`,
         style: { width: (v / max * 100) + "%", background: c } }))),
     h("div", { class: "val" }, fmt(l.v)))));
+}
+// Graphique à double barre par institut : actions portées (bleu foncé) et actions financées (jaune).
+// Clic sur la barre « porteur » = filtre Institut porteur ; sur la barre « financeur » = filtre Institut financeur.
+// Mode « pour 1000 chercheurs » : montant / effectif x 1000 (instituts sans effectif écartés).
+let MODE_INST = "reel";
+function barresInstituts(lignes) {
+  UTILISES.add("institut"); UTILISES.add("financeur");
+  const g = {};
+  const e = k => g[k] || (g[k] = { lib: k, p: 0, f: 0 });
+  for (const l of lignes) {
+    if (l.a.instituts.length) for (const k of l.a.instituts) e(k).p += l.m / l.a.instituts.length;
+    for (const [k, v] of Object.entries(l.a.partFin)) if (k !== "DEI") e(k).f += v;
+  }
+  const norm = MODE_INST === "norm", eff = D.effNom || {};
+  let r = Object.values(g);
+  const sansEff = norm ? r.filter(x => !(eff[x.lib] > 0)).map(x => x.lib) : [];
+  if (norm) r = r.filter(x => eff[x.lib] > 0).map(x => ({ ...x, p: x.p / eff[x.lib] * 1000, f: x.f / eff[x.lib] * 1000 }));
+  r.sort((a, b) => (b.p + b.f) - (a.p + a.f));
+  const fmt = fmtCourt, max = Math.max(1, ...r.map(x => Math.max(x.p, x.f)));
+  const fI = MODULE.filtres.find(f => f.cle === "institut"), fF = MODULE.filtres.find(f => f.cle === "financeur");
+  const sP = choix("institut"), sF = choix("financeur");
+  const barre = (cle, sel, v, lib, coul, quoi) => h("div", { class: "double" + (sel.size && !sel.has(lib) ? " estompe" : "") + (sel.has(lib) ? " choisi" : ""),
+      title: `${lib} — ${quoi} : ${fmt(v)}${norm ? " pour 1000 chercheurs" : ""}\nCliquer pour ajouter ou retirer ce filtre`, onclick: () => basculer(cle, lib) },
+    h("div", { class: "piste" }, h("div", { class: "seg" + (CLAIRES.has(coul) ? " clair" : ""), style: { width: (v / max * 100) + "%", background: coul } })),
+    h("div", { class: "val" }, fmt(v)));
+  return h("div", {},
+    h("div", { class: "barre-outils" }, fI ? boutonFiltre(fI) : null, fF ? boutonFiltre(fF) : null,
+      h("span", { class: "bascule" },
+        h("button", { class: norm ? null : "actif", onclick: () => { MODE_INST = "reel"; rendre(); } }, "Montant réel"),
+        h("button", { class: norm ? "actif" : null, onclick: () => { MODE_INST = "norm"; rendre(); } }, "Pour 1000 chercheurs"))),
+    r.length ? h("div", { class: "barres doubles" }, r.map(x => h("div", { class: "ligne" + (sP.has(x.lib) || sF.has(x.lib) ? " choisi" : "") },
+      h("div", { class: "lib", title: norm ? `Effectif : ${fmtN(eff[x.lib])} chercheurs` : null }, x.lib),
+      h("div", { class: "paire" }, barre("institut", sP, x.p, x.lib, C.bleuf, "actions portées"), barre("financeur", sF, x.f, x.lib, C.jaune, "actions financées")))))
+      : h("p", { class: "vide" }, "Aucune donnée pour ces filtres."),
+    h("div", { class: "legende" }, h("span", { style: { "--c": C.bleuf } }, "Actions dont l'institut est porteur"),
+      h("span", { style: { "--c": C.jaune, "--b": C.bleuf } }, "Actions financées par l'institut")),
+    h("p", { class: "note" }, (norm ? `Montant pour 1000 chercheurs = montant / effectif × 1000 (effectifs ${D.tEff ? "de la table " + D.tEff : "fixes, paramètres du widget"}). ` : "") +
+      "Porteur : montant réparti à parts égales entre les instituts porteurs. Financeur : d'après SOURCE FINANCEMENT, montant réparti à parts égales entre les sources, parts DEI exclues." +
+      (sansEff.length ? ` Sans effectif : ${sansEff.join(", ")}.` : "")));
 }
 function legendeCategories(lignes) {
   const pres = new Set(lignes.map(l => l.categorie));
@@ -282,9 +431,6 @@ const carte = (titre, st, ...contenu) => h("section", { class: "carte" }, h("h2"
 const tuile = (l, v, d) => h("div", { class: "tuile" }, h("div", { class: "l" }, l), h("div", { class: "v" }, v), d ? h("div", { class: "d" }, d) : null);
 
 function tableau(lignes) {
-  if (!TAB.ouvert) return h("section", { class: "carte large" },
-    h("button", { onclick: () => { TAB.ouvert = true; rendre(); } }, `▸ Afficher le tableau (${fmtN(lignes.length)} lignes)`),
-    h("span", { class: "compte", style: { marginLeft: "10px" } }, MODULE.titreTableau));
   const cols = TAB.toutes ? MODULE.colonnes : MODULE.colonnes.filter(c => MODULE.colonnesCourtes.includes(c.t));
   let l = lignes.filter(x => cols.every(c => { const q = (TAB.filtres[c.t] || "").trim(); if (!q) return true;
     const v = c.v(x), m = /^(>=|<=|>|<|=)\s*(-?[\d\s]+(?:[.,]\d+)?)$/.exec(q);
@@ -306,9 +452,8 @@ function tableau(lignes) {
     document.body.append(a); a.click(); a.remove();
   };
   return h("section", { class: "carte large" },
-    h("h2", {}, MODULE.titreTableau), h("p", { class: "st" }, MODULE.aideTableau + " Filtre par colonne : texte contenu, ou >, <, >=, <=, = pour les nombres ; clic sur un en-tête pour trier."),
-    h("div", { class: "outils" }, h("button", { onclick: () => { TAB.ouvert = false; rendre(); } }, "▾ Masquer le tableau"),
-      h("button", { onclick: () => { TAB.toutes = !TAB.toutes; rendre(); } }, TAB.toutes ? "Colonnes essentielles" : "Toutes les colonnes"),
+    h("h2", {}, MODULE.titreTableau), h("p", { class: "st" }, MODULE.aideTableau + " Le tableau suit les filtres des graphiques. Filtre par colonne : texte contenu, ou >, <, >=, <=, = pour les nombres ; clic sur un en-tête pour trier."),
+    h("div", { class: "outils" }, h("button", { onclick: () => { TAB.toutes = !TAB.toutes; rendre(); } }, TAB.toutes ? "Colonnes essentielles" : "Toutes les colonnes"),
       h("button", { onclick: csv, title: "Télécharger les lignes filtrées, toutes colonnes (s'ouvre dans Excel)" }, "⬇ Télécharger (CSV)"),
       h("button", { onclick: () => { TAB.filtres = {}; TAB.tri = null; TAB.page = 1; rendre(); } }, "Effacer les filtres du tableau"),
       h("span", { class: "compte" }, `${fmtN(l.length)} ligne${l.length > 1 ? "s" : ""}` + (l.length > vues.length ? ` — ${fmtN(vues.length)} affichées` : ""))),
@@ -321,30 +466,59 @@ function tableau(lignes) {
     l.length > vues.length ? h("button", { class: "plus", onclick: () => { TAB.page++; rendre(); } }, `Afficher ${fmtN(Math.min(P.lignesParPage, l.length - vues.length))} lignes de plus`) : null);
 }
 
-// Barre de filtres : listes déroulantes alimentées par les lignes du module
-function barreFiltres(lignes) {
-  const zone = document.getElementById("filtres"); zone.replaceChildren();
-  for (const f of MODULE.filtres) {
-    if (f.masque) {   // filtre posé en cliquant sur un graphique : affiché comme une étiquette
-      if (F[f.cle]) zone.append(h("button", { class: "actif", title: "Retirer ce filtre", onclick: () => { F[f.cle] = ""; rendre(); } }, `${f.lib} : ${F[f.cle]} ✕`));
-      continue;
-    }
-    const vals = uniques(lignes.flatMap(l => [].concat(f.valeur(l)).filter(Boolean))).sort((a, b) => a.localeCompare(b, "fr"));
-    zone.append(h("label", {}, f.lib, h("select", { class: F[f.cle] ? "actif" : null, onchange: e => { F[f.cle] = e.target.value; TAB.page = 1; rendre(); } },
-      h("option", { value: "" }, "Tous"), vals.map(v => h("option", { value: v, selected: F[f.cle] === v || null }, v)))));
-  }
-  zone.append(h("input", { type: "search", placeholder: "Rechercher (action, acronyme…)", value: F.recherche, class: F.recherche ? "actif" : null,
-    onchange: e => { F.recherche = e.target.value; TAB.page = 1; rendre(); } }));
-  zone.append(h("button", { onclick: () => { for (const k of Object.keys(F)) F[k] = ""; TAB.page = 1; rendre(); } }, "Tout effacer"));
-  zone.append(h("button", { title: "Relire la table Grist", onclick: () => demarrer(true) }, "↻ Actualiser"));
+// Liste de filtre (cases à cocher). Les choix proposés tiennent compte des autres filtres
+// (filtres connectés) ; le nombre de lignes correspondantes est indiqué.
+function boutonFiltre(f) {
+  const uid = f.cle + "#" + (NUM++), sel = choix(f.cle);
+  const compte = new Map();
+  for (const l of TOUTES) if (passe(l, f.cle)) for (const v of [].concat(f.valeur(l)).filter(Boolean)) compte.set(v, (compte.get(v) || 0) + 1);
+  for (const v of sel) if (!compte.has(v)) compte.set(v, 0);        // valeur cochée devenue sans ligne : reste décochable
+  const vals = [...compte.keys()].sort((x, y) => x.localeCompare(y, "fr"));
+  const resume = !sel.size ? "Tous" : sel.size === 1 ? [...sel][0] : `${sel.size} choisis`;
+  const panneau = OUVERT === uid ? h("div", { class: "panneau", onclick: e => e.stopPropagation() },
+    h("input", { type: "search", placeholder: "Chercher…", class: "cherche", oninput: e => {
+      const q = sansAccent(e.target.value); e.target.parentNode.querySelectorAll("label.opt").forEach(o => o.style.display = sansAccent(o.dataset.v).includes(q) ? "" : "none"); } }),
+    h("div", { class: "actions-panneau" },
+      h("button", { onclick: () => { vals.filter(v => compte.get(v)).forEach(v => sel.add(v)); TAB.page = 1; rendre(); } }, "Tout cocher"),
+      h("button", { onclick: () => { sel.clear(); TAB.page = 1; rendre(); } }, "Aucun")),
+    h("div", { class: "opts" }, vals.length ? vals.map(v => h("label", { class: "opt" + (compte.get(v) ? "" : " vide-opt"), "data-v": v },
+      h("input", { type: "checkbox", checked: sel.has(v) || null, onchange: () => basculer(f.cle, v) }), h("span", {}, v), h("small", {}, fmtN(compte.get(v)))))
+      : h("p", { class: "vide" }, "Aucune valeur avec les autres filtres"))) : null;
+  return h("div", { class: "filtre" },
+    h("button", { class: "choix" + (sel.size ? " actif" : ""), title: sel.size ? [...sel].join("\n") : null,
+      onclick: e => { e.stopPropagation(); OUVERT = OUVERT === uid ? null : uid; rendre(); } },
+      h("b", {}, f.lib + " : "), resume, " ▾"), panneau);
 }
+// Bandeau des filtres actifs, placé dans « Chiffres clés » : une étiquette par valeur choisie,
+// les listes des filtres sans graphique, la recherche, « Tout effacer » et « Actualiser ».
+function filtresActifs() {
+  const etiquettes = [];
+  for (const f of MODULE.filtres) for (const v of choix(f.cle))
+    etiquettes.push(h("button", { class: "actif", title: "Retirer ce filtre", onclick: () => basculer(f.cle, v) }, `${f.lib} : ${v} ✕`));
+  const autres = MODULE.filtres.filter(f => !f.masque && !UTILISES.has(f.cle)).map(f => boutonFiltre(f));
+  return h("div", { class: "actifs" },
+    h("span", { class: "compte" }, etiquettes.length ? "Filtres :" : "Aucun filtre — cliquer sur les barres des graphiques ou utiliser les listes « ▾ »."),
+    etiquettes, autres,
+    h("input", { type: "search", placeholder: "Rechercher (action, acronyme…)", value: RECHERCHE, class: RECHERCHE ? "actif" : null,
+      onchange: e => { RECHERCHE = e.target.value; TAB.page = 1; rendre(); } }),
+    etiquettes.length || RECHERCHE ? h("button", { onclick: () => { for (const k of Object.keys(F)) F[k].clear(); RECHERCHE = ""; OUVERT = null; TAB.page = 1; rendre(); } }, "Tout effacer") : null,
+    h("button", { title: "Relire la table Grist", onclick: () => demarrer(true) }, "↻ Actualiser"));
+}
+// Fermer la liste dépliée : clic ailleurs ou Échap
+document.addEventListener("click", () => { if (OUVERT) { OUVERT = null; rendre(); } });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && OUVERT) { OUVERT = null; rendre(); } });
 
 function rendre() {
   if (!D) return;
-  const toutes = D.lignes, lignes = toutes.filter(passe);
-  barreFiltres(toutes);
+  TOUTES = D.lignes; UTILISES = new Set(); NUM = 0;
+  const lignes = TOUTES.filter(l => passe(l));
   const app = document.getElementById("app"), y = window.scrollY;
-  try { app.replaceChildren(...MODULE.vue(lignes, toutes), tableau(lignes)); }
+  try {
+    const cartes = MODULE.vue(lignes, TOUTES);            // les graphiques déclarent leurs filtres (UTILISES)
+    const t0 = cartes[0].querySelector(".st") || cartes[0].querySelector("h2"); t0.after(filtresActifs()); // filtres en tête des chiffres clés
+    app.replaceChildren(...cartes, tableau(lignes));
+    const c = app.querySelector(".panneau .cherche"); if (c) c.focus();
+  }
   catch (e) { console.error(e); app.replaceChildren(h("div", { class: "erreur large" }, "Erreur de calcul : " + e.message)); }
   window.scrollTo(0, y);
 }
@@ -359,10 +533,12 @@ async function demarrer(force) {
       const r = await charger(OPTIONS);
       ordonnerCategories(r.actions);
       D = { ...r, lignes: MODULE.lignes(r.actions) };
-      document.getElementById("sous-titre").textContent = `${r.tA} · ${fmtN(r.actions.length)} actions ${r.colEnCours ? "(« " + r.colEnCours + " » = " + P.valeurEnCours + ")" : ""} · chargé en ${((performance.now() - t0) / 1000).toFixed(1).replace(".", ",")} s · ${VERSION}`;
+      document.getElementById("titre").title = `${r.tA} · ${fmtN(r.actions.length)} actions · chargé en ${((performance.now() - t0) / 1000).toFixed(1).replace(".", ",")} s · ${VERSION}`;
       document.getElementById("etat").textContent = (MODULE.etat ? MODULE.etat(D) : "") +
         (r.manquantes.length ? ` ⚠ Colonnes absentes : ${r.manquantes.join(", ")}.` : "") +
-        (r.colEnCours ? "" : ` ⚠ Colonne « ${P.colonneEnCours} » introuvable : toutes les lignes sont prises.`);
+        (r.colEnCours ? "" : ` ⚠ Colonne « ${P.colonneEnCours} » introuvable : toutes les lignes sont prises.`) +
+        (r.meta ? "" : " ⚠ Métadonnées Grist illisibles : les colonnes liées sont devinées.") +
+        (r.refs.length ? ` Colonnes liées lues par leur nom : ${r.refs.join(" ; ")}.` : "");
       rendre();
     } catch (e) { console.error(e); document.getElementById("app").replaceChildren(h("div", { class: "erreur large" }, e.message || String(e))); }
     finally { enCours = null; }
@@ -376,21 +552,23 @@ async function demarrer(force) {
 // Module « Actions » : une ligne par action
 const MODULE = {
   fichierCsv: "actions_une_ligne_par_action.csv",
-  colonnesCourtes: ["ACTION", "CATÉGORIE", "TYPE D'ACTION", "INSTITUT(S)", "PAYS", "MONTANT (2026)"],
+  colonnesCourtes: ["ACTION", "CATÉGORIE", "TYPE D'ACTION", "INSTITUT(S)", "INSTITUT(S) FINANCEUR(S)", "PAYS", "MONTANT (2026)"],
   titreTableau: "Table des actions — une ligne par action",
   aideTableau: "Actions en cours de la table Grist, avec leur montant 2026.",
   lignes: actions => actions.map(a => ({ a, m: a.montant })),
   filtres: [
     { cle: "categorie", lib: "Catégorie", valeur: l => l.a.categorie },
     { cle: "type", lib: "Type d'action", valeur: l => l.a.type },
-    { cle: "institut", lib: "Institut", valeur: l => l.a.instituts },
+    { cle: "institut", lib: "Institut porteur", valeur: l => l.a.instituts },
+    { cle: "financeur", lib: "Institut financeur", valeur: l => l.a.financeursInst },
     { cle: "secteur", lib: "Secteur DEI", valeur: l => l.a.secteurs },
     { cle: "pays", lib: "Pays", valeur: l => l.a.pays }
   ],
   colonnes: [
     { t: "ACTION", v: l => l.a.action }, { t: "ACRONYME", v: l => l.a.acronyme },
     { t: "CATÉGORIE", v: l => l.a.categorie }, { t: "TYPE D'ACTION", v: l => l.a.type },
-    { t: "INSTITUT(S)", v: l => l.a.instituts.join(", ") }, { t: "SECTEUR DEI", v: l => l.a.secteurs.join(", ") },
+    { t: "INSTITUT(S)", v: l => l.a.instituts.join(", ") }, { t: "INSTITUT(S) FINANCEUR(S)", v: l => l.a.financeursInst.join(", ") },
+    { t: "SOURCE FINANCEMENT", v: l => l.a.source }, { t: "SECTEUR DEI", v: l => l.a.secteurs.join(", ") },
     { t: "PAYS", v: l => l.a.pays.join(", ") }, { t: "NB PARTENAIRES", v: l => l.a.partenaires.length },
     { t: "PORTEUR", v: l => l.a.porteur }, { t: "UNITÉ PORTEUR", v: l => l.a.unite },
     { t: "DÉBUT", v: l => l.a.debut }, { t: "FIN", v: l => l.a.fin },
@@ -398,21 +576,21 @@ const MODULE = {
   ],
   vue(lignes) {
     const m = lignes.reduce((s, l) => s + l.m, 0), nf = lignes.filter(l => l.m > 0).length;
-    const typeCat = {}; for (const l of lignes) typeCat[l.a.type] = typeCat[l.a.type] || l.a.categorie;
+    const typeCat = {}; for (const l of TOUTES) typeCat[l.a.type] = typeCat[l.a.type] || l.a.categorie;
     const large = el => { el.classList.add("large"); return el; };
     return [
       large(carte("Chiffres clés", "Actions correspondant aux filtres",
         h("div", { class: "tuiles" }, tuile("Actions en cours", fmtN(lignes.length)), tuile("Montant total 2026", fmtCourt(m)),
           tuile("Actions financées", fmtN(nf), "montant > 0 €"), tuile("Montant moyen par action financée", fmtCourt(m / nf))))),
-      carte("Montant par catégorie d'action", "Cliquer sur une barre pour filtrer",
-        barres(classement(lignes, l => l.a.categorie, l => l.m, { top: 0 }), { filtre: "categorie", couleur: l => couleurCat[l.lib] || C.grisf })),
+      carte("Montant par catégorie d'action", null,
+        barres(classement(L("categorie"), l => l.a.categorie, l => l.m, { top: 0 }), { filtre: "categorie", couleur: l => couleurCat[l.lib] || C.grisf })),
       carte(`Montant par type d'action — ${P.top} premiers`, "Couleur : catégorie de l'action",
-        barres(classement(lignes, l => l.a.type, l => l.m), { filtre: "type", couleur: l => couleurCat[typeCat[l.lib]] || C.grisf }),
+        barres(classement(L("type"), l => l.a.type, l => l.m), { filtre: "type", couleur: l => couleurCat[typeCat[l.lib]] || C.grisf }),
         legendeCategories(lignes.map(l => l.a))),
-      carte("Montant par institut porteur", "Action portée par plusieurs instituts : montant réparti à parts égales",
-        barres(classement(lignes, l => l.a.instituts, l => l.m, { top: 0 }), { filtre: "institut" })),
+      large(carte("Montant par institut : porteur et financeur", MODE_INST === "norm" ? "Montant pour 1000 chercheurs de l'institut" : "Montant 2026",
+        barresInstituts(L(["institut", "financeur"])))),
       carte("Montant par secteur géographique DEI", "Plusieurs secteurs : montant réparti à parts égales",
-        barres(classement(lignes, l => l.a.secteurs, l => l.m, { top: 0 }), { filtre: "secteur" }))
+        barres(classement(L("secteur"), l => l.a.secteurs, l => l.m, { top: 0 }), { filtre: "secteur" }))
     ];
   }
 };
