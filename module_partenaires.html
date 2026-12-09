@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Actions internationales — une ligne par partenaire</title>
+<!-- API des widgets personnalisés Grist (sur une instance auto-hébergée : https://<votre-instance>/grist-plugin-api.js) -->
+<script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+<style>
+:root {
+  --jaune: #FFEB6E; --bleuf: #00284b; --grisc: #ebf0f5; --grisf: #8296a5; --violet: #6941eb;
+  --fond: #f6f8fb; --carte: #fff; --texte: #00284b; --doux: #5b6f80; --ligne: #dfe6ee;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--fond); color: var(--texte); font: 14.5px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+header { background: var(--bleuf); color: #fff; padding: 10px 16px; display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+header h1 { margin: 0; font-size: 17px; font-weight: 650; }
+header small { color: #c9d6e2; font-size: 12.5px; }
+.filtres { position: sticky; top: 0; z-index: 5; background: var(--fond); border-bottom: 1px solid var(--ligne);
+  display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 16px; }
+.filtres label { display: flex; gap: 6px; align-items: center; color: var(--doux); font-weight: 600; font-size: 13px; }
+select, input[type=search] { font: inherit; color: var(--texte); border: 1px solid var(--ligne); border-radius: 6px; padding: 5px 8px; background: #fff; max-width: 220px; }
+input[type=search] { max-width: 260px; }
+select.actif, input.actif { border-color: var(--bleuf); box-shadow: 0 0 0 1px var(--bleuf); }
+button { font: inherit; border: 1px solid var(--ligne); background: #fff; color: var(--texte); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+button:hover { border-color: var(--grisf); }
+.etat { padding: 8px 16px 0; color: var(--doux); font-size: 12.5px; }
+main { padding: 12px 16px 32px; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr)); }
+.carte { background: var(--carte); border: 1px solid var(--ligne); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+.large { grid-column: 1 / -1; }
+.carte h2 { margin: 0; font-size: 16px; font-weight: 650; }
+.carte .st { margin: 2px 0 10px; color: var(--doux); font-size: 13px; }
+.tuiles { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.tuile { background: var(--grisc); border-radius: 8px; padding: 9px 12px; }
+.tuile .l { font-size: 12.5px; color: var(--doux); font-weight: 600; }
+.tuile .v { font-size: 23px; font-weight: 700; line-height: 1.25; }
+.tuile .d { font-size: 12.5px; color: var(--doux); }
+.barres { display: grid; grid-template-columns: minmax(90px, 36%) 1fr auto; gap: 4px 8px; align-items: center; }
+.barres .lib { text-align: right; font-size: 13.5px; line-height: 1.2; overflow-wrap: break-word; }
+.barres .piste { height: 19px; display: flex; min-width: 0; }
+.barres .seg { height: 100%; border: 1px solid transparent; }
+.barres .seg.clair { border-color: var(--bleuf); }
+.barres .val { font-size: 13.5px; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--doux); }
+.barres .ligne { display: contents; cursor: pointer; }
+.barres .ligne:hover .lib { text-decoration: underline; }
+.barres .ligne.choisi .lib { font-weight: 700; }
+.legende { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 13px; }
+.legende span::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 5px; vertical-align: -1px; background: var(--c); border: 1px solid var(--b, transparent); }
+.note { margin: 6px 0 0; font-size: 12.5px; color: var(--doux); }
+.vide { color: var(--doux); font-style: italic; }
+.outils { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.compte { color: var(--doux); font-size: 13px; }
+.tablo { max-height: 70vh; overflow: auto; border: 1px solid var(--ligne); border-radius: 6px; }
+table { border-collapse: collapse; width: max-content; min-width: 100%; font-size: 13px; }
+th { position: sticky; top: 0; z-index: 1; background: #D9E1F2; color: #1F3864; padding: 5px 8px; text-align: left; white-space: nowrap; cursor: pointer; }
+tr.f th { top: 28px; background: #eef2f8; padding: 3px 4px; cursor: default; }
+tr.f input { width: 100%; min-width: 80px; max-width: none; font-size: 12px; padding: 3px 6px; }
+td { padding: 4px 8px; max-width: 340px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+td.num { text-align: right; font-variant-numeric: tabular-nums; }
+tbody tr:nth-child(odd) { background: #f3f4f7; }
+.plus { margin-top: 8px; }
+.erreur { margin: 16px; padding: 14px; background: #fff0f0; border: 1px solid #f3b9b9; border-radius: 8px; white-space: pre-wrap; }
+.attente { padding: 40px; text-align: center; color: var(--doux); }
+@media (max-width: 640px) { .barres { grid-template-columns: minmax(80px, 40%) 1fr auto; } }
+</style>
+</head>
+<body>
+<header><h1>Actions internationales — une ligne par partenaire</h1><small id="sous-titre"></small></header>
+<div class="filtres" id="filtres"></div>
+<div class="etat" id="etat"></div>
+<main id="app"><div class="attente large">Chargement de la table des actions…</div></main>
+<script>
+"use strict";
+// ============================================================================
+// PARAMÈTRES COMMUNS (identiques dans les trois modules)
+// ============================================================================
+const VERSION = "9 déc. 2026 · v1";
+const P = {
+  // Colonnes de la table des actions (libellé Grist ; le widget ignore casse, accents et ponctuation)
+  colonnes: { action: "ACTION", categorie: "CATEGORIE D'ACTION", type: "TYPE D'ACTION", institut: "INSTITUT",
+    institutNom: "INSTITUT_NOM", secteur: "SECTEUR DEI", acronyme: "ACRONYME", porteur: "NOM PORTEUR",
+    partenaires: "PARTENAIRE(S)", pays: "PAYS", codePays: "CODE PAYS", ville: "VILLE", titre: "TITRE (FR)",
+    unite: "UNITE PORTEUR", tutelle: "TUTELLE UNITE  PORTEUR", montant: "MONTANT (2026)",
+    debut: "DEBUT", fin: "FIN", subfield: "OA_subfield" },
+  colonnesEnCours: ["OUTILS EN COURS", "EN COURS"],   // première trouvée : seules les lignes cochées sont gardées
+  top: 20,                // barres affichées dans les classements
+  lignesParPage: 200,     // lignes du tableau affichées avant « Afficher plus »
+  categorieAfrique: "PLAN AFRIQUE",
+  notesPays: ["* La répartition du financement parmi les pays associés aux projets top-down du Plan Afrique reste, à ce jour, indicative.",
+              "** Attribution Union Européenne pour les projets AMORCE"]
+};
+const C = { jaune: "#FFEB6E", bleuf: "#00284b", grisc: "#ebf0f5", grisf: "#8296a5", violet: "#6941eb", vert: "#b0ee89", orange: "#ffbc75", bleuc: "#9ae2ff" };
+const PALETTE = [C.bleuf, C.jaune, C.violet, C.bleuc, C.orange, C.grisf, C.vert];   // catégories, par montant décroissant (comme le script R)
+const CLAIRES = new Set([C.jaune, C.vert, C.orange, C.bleuc, C.grisc]);
+
+// ============================================================================
+// OUTILS
+// ============================================================================
+const NBSP = " ";
+const groupe = n => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, NBSP);
+const fmtEuro = v => groupe(v) + NBSP + "€";
+const fmtN = v => groupe(v);
+const fmtPart = v => isFinite(v) ? (v * 100).toFixed(1).replace(".", ",") + NBSP + "%" : "—";
+const fmtCourt = v => { if (!isFinite(v)) return "—"; const a = Math.abs(v);
+  if (a >= 1e6) return (v / 1e6).toFixed(2).replace(".", ",") + NBSP + "M€";
+  if (a >= 1e4) return groupe(v / 1e3) + NBSP + "k€"; return fmtEuro(v); };
+const norm = s => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+const sansAccent = s => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const squish = s => String(s).replace(/\s+/g, " ").trim();
+function h(tag, attrs, ...enfants) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "style" && typeof v === "object") Object.entries(v).forEach(([p, x]) => x != null && el.style.setProperty(p, x));
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const e of enfants.flat(Infinity)) if (e != null && e !== false) el.append(e instanceof Node ? e : String(e));
+  return el;
+}
+// Découpe « a, "b, c", d » en ["a", "b, c", "d"] (virgule protégée entre guillemets ; listes Grist acceptées)
+function liste(v) {
+  if (v == null || v === "") return [];
+  if (Array.isArray(v)) return v.filter(x => x !== "L" && x != null && x !== "").map(x => squish(x));
+  const out = []; let cur = "", q = false;
+  for (const ch of String(v)) {
+    if (ch === '"') { q = !q; continue; }
+    if (ch === "," && !q) { out.push(squish(cur)); cur = ""; continue; }
+    cur += ch;
+  }
+  out.push(squish(cur));
+  return out.filter(Boolean);
+}
+const uniques = l => [...new Set(l)];
+function enNombre(v) {
+  if (typeof v === "number") return v;
+  if (v == null || v === "") return 0;
+  const x = Number(String(v).replace(/[\s €]/g, "").replace(",", "."));
+  return isFinite(x) ? x : 0;
+}
+const vrai = v => v === true || v === 1 || (typeof v === "string" && /^(oui|vrai|true|1|x)$/i.test(v.trim()));
+function texte(v) {
+  if (v == null) return "";
+  if (typeof v === "number") return Number.isInteger(v) && Math.abs(v) >= 10000 ? groupe(v) : String(v).replace(".", ",");
+  return String(v);
+}
+function annee(v) { return typeof v === "number" && v > 1e5 ? new Date(v * 1000).getUTCFullYear() : (v ?? ""); }
+
+// ============================================================================
+// LECTURE DE LA TABLE DES ACTIONS (métadonnées Grist : libellés, références décodées)
+// ============================================================================
+async function lireMeta() {
+  try {
+    const t = await grist.docApi.fetchTable("_grist_Tables"), c = await grist.docApi.fetchTable("_grist_Tables_column");
+    const tid = {}; t.id.forEach((id, i) => tid[id] = t.tableId[i]);
+    const parId = {}; c.id.forEach((id, i) => parId[id] = c.colId[i]);
+    const cols = {};
+    c.id.forEach((id, i) => { const tb = tid[c.parentId[i]]; if (!tb) return;
+      (cols[tb] = cols[tb] || []).push({ colId: c.colId[i], label: c.label[i] || c.colId[i], type: c.type[i] || "Any",
+        visible: c.visibleCol ? parId[c.visibleCol[i]] : null }); });
+    return cols;
+  } catch (e) { return null; }
+}
+const cache = {};
+const tableG = async t => cache[t] || (cache[t] = await grist.docApi.fetchTable(t));
+function trouver(cols, nom) { const n = norm(nom); return cols.find(c => norm(c.label) === n) || cols.find(c => norm(c.colId) === n) || null; }
+
+async function charger(options) {
+  const meta = await lireMeta();
+  const tables = (await grist.docApi.listTables()).filter(t => !t.startsWith("_grist"));
+  const colsDe = async t => meta && meta[t] ? meta[t] : Object.keys(await tableG(t)).filter(k => k !== "id").map(k => ({ colId: k, label: k, type: "Any" }));
+  let tA = options.tableActions && tables.includes(options.tableActions) ? options.tableActions : null;
+  if (!tA) for (const t of tables) { try { const cs = await colsDe(t);
+    if ([P.colonnes.action, P.colonnes.categorie, P.colonnes.montant].every(n => trouver(cs, n))) { tA = t; break; } } catch (e) {} }
+  if (!tA) throw new Error(`Table des actions introuvable : il faut une table avec les colonnes ${P.colonnes.action}, ${P.colonnes.categorie} et ${P.colonnes.montant}.\n` +
+    "Vérifier que le widget a l'« Accès complet au document ». Tables vues : " + tables.join(", "));
+  const cols = await colsDe(tA), data = await tableG(tA), n = data.id.length;
+  const lire = async c => {
+    let brut = data[c.colId] || new Array(n).fill(null);
+    const m = /^Ref(List)?:(.+)$/.exec(c.type || "");
+    if (m && c.visible) try {
+      const cible = await tableG(m[2]), ref = new Map(cible.id.map((id, i) => [id, cible[c.visible][i]]));
+      brut = brut.map(v => Array.isArray(v) ? ["L", ...v.filter(x => typeof x === "number").map(x => ref.get(x))] : typeof v === "number" ? ref.get(v) : v);
+    } catch (e) {}
+    return brut;
+  };
+  const val = {}, manquantes = [];
+  for (const [role, nom] of Object.entries(P.colonnes)) {
+    const c = trouver(cols, nom);
+    if (!c) { manquantes.push(nom); val[role] = new Array(n).fill(null); } else val[role] = await lire(c);
+  }
+  let colEnCours = null, enCours = new Array(n).fill(true);
+  for (const nom of P.colonnesEnCours) { const c = trouver(cols, nom); if (c) { colEnCours = c.label; enCours = (await lire(c)).map(vrai); break; } }
+  // Une action = un objet ; listes découpées une fois pour toutes
+  const actions = [];
+  for (let i = 0; i < n; i++) {
+    if (!enCours[i]) continue;
+    const v = r => val[r][i], txt = r => { const x = v(r); return Array.isArray(x) ? liste(x).join(", ") : (x == null ? "" : squish(x)); };
+    const inst = uniques(liste(v("institutNom")));
+    actions.push({ id: data.id[i], action: txt("action"), acronyme: txt("acronyme"), titre: txt("titre"),
+      categorie: txt("categorie") || "Non renseigné", type: txt("type") || "Non renseigné",
+      instituts: inst.length ? inst : uniques(liste(v("institut")).map(x => x.replace(/\(.*\)/, "").trim())),
+      secteurs: uniques(liste(v("secteur"))), porteur: txt("porteur"), unite: txt("unite"), tutelles: uniques(liste(v("tutelle"))),
+      montant: enNombre(v("montant")), debut: annee(v("debut")), fin: annee(v("fin")), subfield: txt("subfield"),
+      pays: liste(v("pays")), codes: liste(v("codePays")), partenaires: liste(v("partenaires")), villes: liste(v("ville")) });
+  }
+  return { tA, n, colEnCours, manquantes, actions };
+}
+
+// ============================================================================
+// FILTRES, INDICATEURS, GRAPHIQUES, TABLEAU
+// ============================================================================
+let D = null;                                         // données lues
+const F = { recherche: "" };                          // filtres actifs : { cle: valeur }
+const TAB = { tri: null, filtres: {}, page: 1 };      // état du tableau
+let couleurCat = {};
+
+function ordonnerCategories(actions) {
+  const m = {}; for (const a of actions) m[a.categorie] = (m[a.categorie] || 0) + a.montant;
+  couleurCat = {}; Object.keys(m).sort((x, y) => m[y] - m[x]).forEach((c, i) => couleurCat[c] = PALETTE[i % PALETTE.length]);
+}
+// Une ligne passe les filtres si chaque filtre actif correspond (valeurs multiples : l'une d'elles)
+function passe(l) {
+  for (const f of MODULE.filtres) {
+    const x = F[f.cle]; if (!x) continue;
+    const v = f.valeur(l); if (Array.isArray(v) ? !v.includes(x) : v !== x) return false;
+  }
+  if (F.recherche) { const q = sansAccent(F.recherche);
+    if (!MODULE.colonnes.some(c => sansAccent(texte(c.v(l))).includes(q))) return false; }
+  return true;
+}
+// Classement : agrège valeur(l) par clé ; plusieurs clés = parts égales (comme le script R)
+function classement(lignes, cles, valeur, { top = P.top, segments } = {}) {
+  const g = new Map();
+  for (const l of lignes) {
+    const ks = [].concat(cles(l)).filter(Boolean); if (!ks.length) continue;
+    const v = valeur(l) / ks.length;
+    for (const k of ks) { const e = g.get(k) || g.set(k, { lib: k, v: 0, seg: {} }).get(k); e.v += v;
+      if (segments) { const s = segments(l); e.seg[s] = (e.seg[s] || 0) + v; } }
+  }
+  const tout = [...g.values()].sort((a, b) => b.v - a.v);
+  return { lignes: top ? tout.slice(0, top) : tout, total: tout.length };
+}
+function barres(r, { fmt = fmtCourt, filtre, couleur = () => C.bleuf, segments = false } = {}) {
+  if (!r.lignes.length) return h("p", { class: "vide" }, "Aucune donnée pour ces filtres.");
+  const max = Math.max(...r.lignes.map(l => l.v)) || 1;
+  const cats = Object.keys(couleurCat);
+  return h("div", { class: "barres" }, r.lignes.map(l => h("div", {
+      class: "ligne" + (filtre && F[filtre] === l.lib ? " choisi" : ""), title: filtre ? "Cliquer pour filtrer" : null,
+      onclick: filtre ? () => { F[filtre] = F[filtre] === l.lib ? "" : l.lib; TAB.page = 1; rendre(); } : null },
+    h("div", { class: "lib" }, l.lib),
+    h("div", { class: "piste" }, (segments ? cats.filter(c => l.seg[c] > 0).map(c => [c, l.seg[c], couleurCat[c]]) : [[l.lib, l.v, couleur(l)]])
+      .map(([t, v, c]) => h("div", { class: "seg" + (CLAIRES.has(c) ? " clair" : ""), title: `${t} — ${fmt(v)}`,
+        style: { width: (v / max * 100) + "%", background: c } }))),
+    h("div", { class: "val" }, fmt(l.v)))));
+}
+function legendeCategories(lignes) {
+  const pres = new Set(lignes.map(l => l.categorie));
+  return h("div", { class: "legende" }, Object.entries(couleurCat).filter(([c]) => pres.has(c)).map(([c, col]) =>
+    h("span", { style: { "--c": col, "--b": CLAIRES.has(col) ? C.bleuf : "transparent" } }, c)));
+}
+const carte = (titre, st, ...contenu) => h("section", { class: "carte" }, h("h2", {}, titre), st ? h("p", { class: "st" }, st) : null, contenu);
+const tuile = (l, v, d) => h("div", { class: "tuile" }, h("div", { class: "l" }, l), h("div", { class: "v" }, v), d ? h("div", { class: "d" }, d) : null);
+
+function tableau(lignes) {
+  const cols = MODULE.colonnes;
+  let l = lignes.filter(x => cols.every(c => { const q = (TAB.filtres[c.t] || "").trim(); if (!q) return true;
+    const v = c.v(x), m = /^(>=|<=|>|<|=)\s*(-?[\d\s]+(?:[.,]\d+)?)$/.exec(q);
+    if (m && typeof v === "number") { const y = Number(m[2].replace(/\s/g, "").replace(",", "."));
+      return m[1] === ">" ? v > y : m[1] === "<" ? v < y : m[1] === ">=" ? v >= y : m[1] === "<=" ? v <= y : v === y; }
+    return sansAccent(texte(v)).includes(sansAccent(q)); }));
+  if (TAB.tri) { const c = cols.find(x => x.t === TAB.tri.col);
+    if (c) l = l.slice().sort((a, b) => { const va = c.v(a), vb = c.v(b);
+      return TAB.tri.sens * (typeof va === "number" && typeof vb === "number" ? va - vb : texte(va).localeCompare(texte(vb), "fr")); }); }
+  const vues = l.slice(0, TAB.page * P.lignesParPage);
+  const corps = h("tbody", {}, vues.map(x => h("tr", {}, cols.map(c => { const v = c.v(x), t = c.f ? c.f(v) : texte(v);
+    return h("td", { class: typeof v === "number" ? "num" : null, title: t.length > 50 ? t : null }, t); }))));
+  const csv = () => {
+    const q = t => { t = String(t).replace(/[  ]/g, " "); return /[;"\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+    const txt = [cols.map(c => q(c.t)).join(";"), ...l.map(x => cols.map(c => { const v = c.v(x);
+      return q(typeof v === "number" ? String(Math.round(v * 100) / 100).replace(".", ",") : texte(v)); }).join(";"))].join("\r\n");
+    const a = h("a", { href: URL.createObjectURL(new Blob(["﻿" + txt], { type: "text/csv;charset=utf-8" })), download: MODULE.fichierCsv });
+    document.body.append(a); a.click(); a.remove();
+  };
+  return h("section", { class: "carte large" },
+    h("h2", {}, MODULE.titreTableau), h("p", { class: "st" }, MODULE.aideTableau + " Filtre par colonne : texte contenu, ou >, <, >=, <=, = pour les nombres ; clic sur un en-tête pour trier."),
+    h("div", { class: "outils" }, h("button", { onclick: csv, title: "Télécharger les lignes filtrées (s'ouvre dans Excel)" }, "⬇ Télécharger (CSV)"),
+      h("button", { onclick: () => { TAB.filtres = {}; TAB.tri = null; TAB.page = 1; rendre(); } }, "Effacer les filtres du tableau"),
+      h("span", { class: "compte" }, `${fmtN(l.length)} ligne${l.length > 1 ? "s" : ""}` + (l.length > vues.length ? ` — ${fmtN(vues.length)} affichées` : ""))),
+    h("div", { class: "tablo" }, h("table", {},
+      h("thead", {}, h("tr", {}, cols.map(c => h("th", { onclick: () => { TAB.tri = TAB.tri && TAB.tri.col === c.t ? { col: c.t, sens: -TAB.tri.sens } : { col: c.t, sens: 1 }; rendre(); } },
+          c.t, TAB.tri && TAB.tri.col === c.t ? (TAB.tri.sens > 0 ? " ▲" : " ▼") : ""))),
+        h("tr", { class: "f" }, cols.map(c => h("th", {}, h("input", { type: "search", placeholder: "filtrer", value: TAB.filtres[c.t] || "",
+          onchange: e => { TAB.filtres[c.t] = e.target.value; TAB.page = 1; rendre(); } }))))),
+      corps)),
+    l.length > vues.length ? h("button", { class: "plus", onclick: () => { TAB.page++; rendre(); } }, `Afficher ${fmtN(Math.min(P.lignesParPage, l.length - vues.length))} lignes de plus`) : null);
+}
+
+// Barre de filtres : listes déroulantes alimentées par les lignes du module
+function barreFiltres(lignes) {
+  const zone = document.getElementById("filtres"); zone.replaceChildren();
+  for (const f of MODULE.filtres) {
+    if (f.masque) {   // filtre posé en cliquant sur un graphique : affiché comme une étiquette
+      if (F[f.cle]) zone.append(h("button", { class: "actif", title: "Retirer ce filtre", onclick: () => { F[f.cle] = ""; rendre(); } }, `${f.lib} : ${F[f.cle]} ✕`));
+      continue;
+    }
+    const vals = uniques(lignes.flatMap(l => [].concat(f.valeur(l)).filter(Boolean))).sort((a, b) => a.localeCompare(b, "fr"));
+    zone.append(h("label", {}, f.lib, h("select", { class: F[f.cle] ? "actif" : null, onchange: e => { F[f.cle] = e.target.value; TAB.page = 1; rendre(); } },
+      h("option", { value: "" }, "Tous"), vals.map(v => h("option", { value: v, selected: F[f.cle] === v || null }, v)))));
+  }
+  zone.append(h("input", { type: "search", placeholder: "Rechercher (action, acronyme…)", value: F.recherche, class: F.recherche ? "actif" : null,
+    onchange: e => { F.recherche = e.target.value; TAB.page = 1; rendre(); } }));
+  zone.append(h("button", { onclick: () => { for (const k of Object.keys(F)) F[k] = ""; TAB.page = 1; rendre(); } }, "Tout effacer"));
+  zone.append(h("button", { title: "Relire la table Grist", onclick: () => demarrer(true) }, "↻ Actualiser"));
+}
+
+function rendre() {
+  if (!D) return;
+  const toutes = D.lignes, lignes = toutes.filter(passe);
+  barreFiltres(toutes);
+  const app = document.getElementById("app"), y = window.scrollY;
+  try { app.replaceChildren(...MODULE.vue(lignes, toutes), tableau(lignes)); }
+  catch (e) { console.error(e); app.replaceChildren(h("div", { class: "erreur large" }, "Erreur de calcul : " + e.message)); }
+  window.scrollTo(0, y);
+}
+
+let enCours = null, OPTIONS = {};
+async function demarrer(force) {
+  if (force) for (const k of Object.keys(cache)) delete cache[k];
+  if (enCours) return enCours;
+  enCours = (async () => {
+    try {
+      const r = await charger(OPTIONS);
+      ordonnerCategories(r.actions);
+      D = { ...r, lignes: MODULE.lignes(r.actions) };
+      document.getElementById("sous-titre").textContent = `${r.tA} · ${fmtN(r.actions.length)} actions ${r.colEnCours ? "(« " + r.colEnCours + " » cochée)" : ""} · ${VERSION}`;
+      document.getElementById("etat").textContent = (MODULE.etat ? MODULE.etat(D) : "") +
+        (r.manquantes.length ? ` ⚠ Colonnes absentes : ${r.manquantes.join(", ")}.` : "") +
+        (r.colEnCours ? "" : " ⚠ Colonne « OUTILS EN COURS » introuvable : toutes les lignes sont prises.");
+      rendre();
+    } catch (e) { console.error(e); document.getElementById("app").replaceChildren(h("div", { class: "erreur large" }, e.message || String(e))); }
+    finally { enCours = null; }
+  })();
+  return enCours;
+}
+
+// ============================================================================
+// MODULE
+// ============================================================================
+// Module « Partenaires » : une ligne par action et par institution partenaire
+// (PARTENAIRE(S), VILLE et PAYS sont des listes alignées : 1er partenaire = 1re ville = 1er pays)
+const MODULE = {
+  fichierCsv: "actions_une_ligne_par_partenaire.csv",
+  titreTableau: "Table des actions — une ligne par partenaire",
+  aideTableau: "Chaque action apparaît une fois par institution de sa colonne PARTENAIRE(S), avec la ville et le pays correspondants ; « MONTANT RÉPARTI » = montant de l'action divisé par son nombre de partenaires.",
+  lignes: actions => actions.flatMap(a => {
+    const n = a.partenaires.length;
+    const pick = (l, k) => l.length === n ? l[k] : l.length === 1 ? l[0] : "";
+    return a.partenaires.map((p, k) => ({ a, partenaire: p, ville: pick(a.villes, k), pays: pick(a.pays, k), n, m: a.montant / n }));
+  }),
+  etat: D => { const sansPays = D.lignes.filter(l => !l.pays).length, sans = D.actions.filter(a => !a.partenaires.length).length;
+    return `${fmtN(D.lignes.length)} lignes action × partenaire. ` + (sans ? `${fmtN(sans)} action(s) sans partenaire. ` : "") +
+      (sansPays ? `${fmtN(sansPays)} partenaire(s) sans pays : listes PAYS et PARTENAIRE(S) non alignées dans la table.` : ""); },
+  filtres: [
+    { cle: "pays", lib: "Pays du partenaire", valeur: l => l.pays },
+    { cle: "categorie", lib: "Catégorie", valeur: l => l.a.categorie },
+    { cle: "type", lib: "Type d'action", valeur: l => l.a.type },
+    { cle: "institut", lib: "Institut", valeur: l => l.a.instituts },
+    { cle: "partenaire", lib: "Partenaire", valeur: l => l.partenaire, masque: true },
+    { cle: "ville", lib: "Ville", valeur: l => l.ville, masque: true }
+  ],
+  colonnes: [
+    { t: "PARTENAIRE", v: l => l.partenaire }, { t: "VILLE", v: l => l.ville }, { t: "PAYS", v: l => l.pays },
+    { t: "ACTION", v: l => l.a.action }, { t: "ACRONYME", v: l => l.a.acronyme },
+    { t: "CATÉGORIE", v: l => l.a.categorie }, { t: "TYPE D'ACTION", v: l => l.a.type },
+    { t: "INSTITUT(S)", v: l => l.a.instituts.join(", ") },
+    { t: "NB PARTENAIRES DE L'ACTION", v: l => l.n }, { t: "MONTANT DE L'ACTION", v: l => l.a.montant, f: fmtEuro },
+    { t: "MONTANT RÉPARTI (PARTENAIRE)", v: l => l.m, f: fmtEuro }
+  ],
+  vue(lignes) {
+    const large = el => { el.classList.add("large"); return el; };
+    const distincts = f => new Set(lignes.map(f).filter(Boolean)).size;
+    return [
+      large(carte("Chiffres clés", "Lignes action × partenaire correspondant aux filtres",
+        h("div", { class: "tuiles" }, tuile("Partenariats", fmtN(lignes.length), "couples action × institution"),
+          tuile("Institutions partenaires", fmtN(distincts(l => l.partenaire))), tuile("Pays des partenaires", fmtN(distincts(l => l.pays))),
+          tuile("Villes", fmtN(distincts(l => l.ville))), tuile("Actions concernées", fmtN(distincts(l => l.a.id)))))),
+      carte(`Institutions partenaires — ${P.top} premières`, "Nombre d'actions avec chaque institution ; cliquer pour filtrer",
+        barres(classement(lignes, l => l.partenaire, () => 1), { filtre: "partenaire", fmt: fmtN })),
+      carte(`Pays des partenaires — ${P.top} premiers`, "Nombre de partenariats par pays (couleur : catégorie de l'action)",
+        barres(classement(lignes, l => l.pays, () => 1, { segments: l => l.a.categorie }), { filtre: "pays", fmt: fmtN, segments: true }),
+        legendeCategories(lignes.map(l => l.a))),
+      carte(`Villes — ${P.top} premières`, "Nombre de partenariats par ville",
+        barres(classement(lignes, l => l.ville, () => 1), { filtre: "ville", fmt: fmtN })),
+      carte("Partenariats par catégorie d'action", "Nombre de couples action × institution",
+        barres(classement(lignes, l => l.a.categorie, () => 1, { top: 0 }), { filtre: "categorie", fmt: fmtN, couleur: l => couleurCat[l.lib] || C.grisf }))
+    ];
+  }
+};
+
+
+grist.ready({ requiredAccess: "full", allowSelectBy: false });
+let premier = true, minuterie = null, envois = 0;
+grist.onOptions(o => { OPTIONS = o || {}; if (premier) { premier = false; demarrer(); } });
+setTimeout(() => { if (premier) { premier = false; demarrer(); } }, 1500);
+// toute modification de la table relance la lecture (le premier envoi, au chargement, est ignoré)
+grist.onRecords(() => { if (envois++ === 0 || premier) return; clearTimeout(minuterie); minuterie = setTimeout(() => demarrer(true), 700); });
+</script>
+</body>
+</html>
