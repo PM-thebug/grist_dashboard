@@ -74,7 +74,7 @@ tbody tr:nth-child(odd) { background: #f3f4f7; }
 // ============================================================================
 // PARAMÈTRES COMMUNS (identiques dans les trois modules)
 // ============================================================================
-const VERSION = "9 déc. 2026 · v1";
+const VERSION = "9 déc. 2026 · v1.3";
 const P = {
   // Colonnes de la table des actions (libellé Grist ; le widget ignore casse, accents et ponctuation)
   colonnes: { action: "ACTION", categorie: "CATEGORIE D'ACTION", type: "TYPE D'ACTION", institut: "INSTITUT",
@@ -82,9 +82,10 @@ const P = {
     partenaires: "PARTENAIRE(S)", pays: "PAYS", codePays: "CODE PAYS", ville: "VILLE", titre: "TITRE (FR)",
     unite: "UNITE PORTEUR", tutelle: "TUTELLE UNITE  PORTEUR", montant: "MONTANT (2026)",
     debut: "DEBUT", fin: "FIN", subfield: "OA_subfield" },
-  colonnesEnCours: ["OUTILS EN COURS", "EN COURS"],   // première trouvée : seules les lignes cochées sont gardées
+  colonneEnCours: "ACTIONS EN COURS",   // seules les actions dont cette colonne vaut…
+  valeurEnCours: "OUI",                 // …cette valeur sont gardées (casse et espaces ignorés)
   top: 20,                // barres affichées dans les classements
-  lignesParPage: 200,     // lignes du tableau affichées avant « Afficher plus »
+  lignesParPage: 50,      // lignes du tableau affichées avant « Afficher plus »
   categorieAfrique: "PLAN AFRIQUE",
   notesPays: ["* La répartition du financement parmi les pays associés aux projets top-down du Plan Afrique reste, à ce jour, indicative.",
               "** Attribution Union Européenne pour les projets AMORCE"]
@@ -151,33 +152,49 @@ function annee(v) { return typeof v === "number" && v > 1e5 ? new Date(v * 1000)
 // ============================================================================
 async function lireMeta() {
   try {
-    const t = await grist.docApi.fetchTable("_grist_Tables"), c = await grist.docApi.fetchTable("_grist_Tables_column");
+    const t = await delai(grist.docApi.fetchTable("_grist_Tables"), "métadonnées", 15000);
+    const c = await delai(grist.docApi.fetchTable("_grist_Tables_column"), "métadonnées", 15000);
     const tid = {}; t.id.forEach((id, i) => tid[id] = t.tableId[i]);
     const parId = {}; c.id.forEach((id, i) => parId[id] = c.colId[i]);
     const cols = {};
     c.id.forEach((id, i) => { const tb = tid[c.parentId[i]]; if (!tb) return;
       (cols[tb] = cols[tb] || []).push({ colId: c.colId[i], label: c.label[i] || c.colId[i], type: c.type[i] || "Any",
-        visible: c.visibleCol ? parId[c.visibleCol[i]] : null }); });
+        visible: c.visibleCol ? parId[c.visibleCol[i]] : null, display: c.displayCol ? parId[c.displayCol[i]] : null }); });
     return cols;
   } catch (e) { return null; }
 }
+// Étape en cours, affichée pendant le chargement (pour savoir où il bloque)
+function etape(t) { const e = document.querySelector(".attente"); if (e) e.textContent = t; }
+// Appel Grist avec délai maximal : au-delà, message clair au lieu d'un chargement sans fin
+function delai(promesse, quoi, ms = 30000) {
+  return Promise.race([promesse, new Promise((_, rej) => setTimeout(() => rej(new Error(
+    `Grist ne répond pas (${quoi}, plus de ${ms / 1000} s).\n→ Vérifier dans le panneau de droite du widget : « Accès » = « Accès complet au document », puis recharger la page.`)), ms))]);
+}
 const cache = {};
-const tableG = async t => cache[t] || (cache[t] = await grist.docApi.fetchTable(t));
+const tableG = async t => cache[t] || (cache[t] = await delai(grist.docApi.fetchTable(t), `lecture de la table ${t}`));
 function trouver(cols, nom) { const n = norm(nom); return cols.find(c => norm(c.label) === n) || cols.find(c => norm(c.colId) === n) || null; }
 
 async function charger(options) {
+  etape("Lecture des métadonnées Grist…");
   const meta = await lireMeta();
-  const tables = (await grist.docApi.listTables()).filter(t => !t.startsWith("_grist"));
+  etape("Liste des tables…");
+  const tables = (await delai(grist.docApi.listTables(), "liste des tables")).filter(t => !t.startsWith("_grist"));
+  etape("Recherche de la table des actions…");
   const colsDe = async t => meta && meta[t] ? meta[t] : Object.keys(await tableG(t)).filter(k => k !== "id").map(k => ({ colId: k, label: k, type: "Any" }));
   let tA = options.tableActions && tables.includes(options.tableActions) ? options.tableActions : null;
   if (!tA) for (const t of tables) { try { const cs = await colsDe(t);
     if ([P.colonnes.action, P.colonnes.categorie, P.colonnes.montant].every(n => trouver(cs, n))) { tA = t; break; } } catch (e) {} }
   if (!tA) throw new Error(`Table des actions introuvable : il faut une table avec les colonnes ${P.colonnes.action}, ${P.colonnes.categorie} et ${P.colonnes.montant}.\n` +
     "Vérifier que le widget a l'« Accès complet au document ». Tables vues : " + tables.join(", "));
+  etape(`Lecture de la table ${tA}…`);
   const cols = await colsDe(tA), data = await tableG(tA), n = data.id.length;
+  etape(`Préparation de ${n} lignes…`);
   const lire = async c => {
     let brut = data[c.colId] || new Array(n).fill(null);
     const m = /^Ref(List)?:(.+)$/.exec(c.type || "");
+    // Référence : valeurs affichées lues dans la colonne d'affichage que Grist joint à la table
+    // (évite de télécharger les tables référencées, souvent volumineuses)
+    if (m && c.display && data[c.display]) return data[c.display];
     if (m && c.visible) try {
       const cible = await tableG(m[2]), ref = new Map(cible.id.map((id, i) => [id, cible[c.visible][i]]));
       brut = brut.map(v => Array.isArray(v) ? ["L", ...v.filter(x => typeof x === "number").map(x => ref.get(x))] : typeof v === "number" ? ref.get(v) : v);
@@ -190,7 +207,9 @@ async function charger(options) {
     if (!c) { manquantes.push(nom); val[role] = new Array(n).fill(null); } else val[role] = await lire(c);
   }
   let colEnCours = null, enCours = new Array(n).fill(true);
-  for (const nom of P.colonnesEnCours) { const c = trouver(cols, nom); if (c) { colEnCours = c.label; enCours = (await lire(c)).map(vrai); break; } }
+  const cEC = trouver(cols, P.colonneEnCours);
+  if (cEC) { colEnCours = cEC.label;
+    enCours = (await lire(cEC)).map(v => v === true || squish(v ?? "").toUpperCase() === P.valeurEnCours.toUpperCase()); }
   // Une action = un objet ; listes découpées une fois pour toutes
   const actions = [];
   for (let i = 0; i < n; i++) {
@@ -212,7 +231,7 @@ async function charger(options) {
 // ============================================================================
 let D = null;                                         // données lues
 const F = { recherche: "" };                          // filtres actifs : { cle: valeur }
-const TAB = { tri: null, filtres: {}, page: 1 };      // état du tableau
+const TAB = { tri: null, filtres: {}, page: 1, ouvert: false, toutes: false };   // état du tableau (replié par défaut)
 let couleurCat = {};
 
 function ordonnerCategories(actions) {
@@ -263,7 +282,10 @@ const carte = (titre, st, ...contenu) => h("section", { class: "carte" }, h("h2"
 const tuile = (l, v, d) => h("div", { class: "tuile" }, h("div", { class: "l" }, l), h("div", { class: "v" }, v), d ? h("div", { class: "d" }, d) : null);
 
 function tableau(lignes) {
-  const cols = MODULE.colonnes;
+  if (!TAB.ouvert) return h("section", { class: "carte large" },
+    h("button", { onclick: () => { TAB.ouvert = true; rendre(); } }, `▸ Afficher le tableau (${fmtN(lignes.length)} lignes)`),
+    h("span", { class: "compte", style: { marginLeft: "10px" } }, MODULE.titreTableau));
+  const cols = TAB.toutes ? MODULE.colonnes : MODULE.colonnes.filter(c => MODULE.colonnesCourtes.includes(c.t));
   let l = lignes.filter(x => cols.every(c => { const q = (TAB.filtres[c.t] || "").trim(); if (!q) return true;
     const v = c.v(x), m = /^(>=|<=|>|<|=)\s*(-?[\d\s]+(?:[.,]\d+)?)$/.exec(q);
     if (m && typeof v === "number") { const y = Number(m[2].replace(/\s/g, "").replace(",", "."));
@@ -277,14 +299,17 @@ function tableau(lignes) {
     return h("td", { class: typeof v === "number" ? "num" : null, title: t.length > 50 ? t : null }, t); }))));
   const csv = () => {
     const q = t => { t = String(t).replace(/[  ]/g, " "); return /[;"\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
-    const txt = [cols.map(c => q(c.t)).join(";"), ...l.map(x => cols.map(c => { const v = c.v(x);
+    const tc = MODULE.colonnes;
+    const txt = [tc.map(c => q(c.t)).join(";"), ...l.map(x => tc.map(c => { const v = c.v(x);
       return q(typeof v === "number" ? String(Math.round(v * 100) / 100).replace(".", ",") : texte(v)); }).join(";"))].join("\r\n");
     const a = h("a", { href: URL.createObjectURL(new Blob(["﻿" + txt], { type: "text/csv;charset=utf-8" })), download: MODULE.fichierCsv });
     document.body.append(a); a.click(); a.remove();
   };
   return h("section", { class: "carte large" },
     h("h2", {}, MODULE.titreTableau), h("p", { class: "st" }, MODULE.aideTableau + " Filtre par colonne : texte contenu, ou >, <, >=, <=, = pour les nombres ; clic sur un en-tête pour trier."),
-    h("div", { class: "outils" }, h("button", { onclick: csv, title: "Télécharger les lignes filtrées (s'ouvre dans Excel)" }, "⬇ Télécharger (CSV)"),
+    h("div", { class: "outils" }, h("button", { onclick: () => { TAB.ouvert = false; rendre(); } }, "▾ Masquer le tableau"),
+      h("button", { onclick: () => { TAB.toutes = !TAB.toutes; rendre(); } }, TAB.toutes ? "Colonnes essentielles" : "Toutes les colonnes"),
+      h("button", { onclick: csv, title: "Télécharger les lignes filtrées, toutes colonnes (s'ouvre dans Excel)" }, "⬇ Télécharger (CSV)"),
       h("button", { onclick: () => { TAB.filtres = {}; TAB.tri = null; TAB.page = 1; rendre(); } }, "Effacer les filtres du tableau"),
       h("span", { class: "compte" }, `${fmtN(l.length)} ligne${l.length > 1 ? "s" : ""}` + (l.length > vues.length ? ` — ${fmtN(vues.length)} affichées` : ""))),
     h("div", { class: "tablo" }, h("table", {},
@@ -330,13 +355,14 @@ async function demarrer(force) {
   if (enCours) return enCours;
   enCours = (async () => {
     try {
+      const t0 = performance.now();
       const r = await charger(OPTIONS);
       ordonnerCategories(r.actions);
       D = { ...r, lignes: MODULE.lignes(r.actions) };
-      document.getElementById("sous-titre").textContent = `${r.tA} · ${fmtN(r.actions.length)} actions ${r.colEnCours ? "(« " + r.colEnCours + " » cochée)" : ""} · ${VERSION}`;
+      document.getElementById("sous-titre").textContent = `${r.tA} · ${fmtN(r.actions.length)} actions ${r.colEnCours ? "(« " + r.colEnCours + " » = " + P.valeurEnCours + ")" : ""} · chargé en ${((performance.now() - t0) / 1000).toFixed(1).replace(".", ",")} s · ${VERSION}`;
       document.getElementById("etat").textContent = (MODULE.etat ? MODULE.etat(D) : "") +
         (r.manquantes.length ? ` ⚠ Colonnes absentes : ${r.manquantes.join(", ")}.` : "") +
-        (r.colEnCours ? "" : " ⚠ Colonne « OUTILS EN COURS » introuvable : toutes les lignes sont prises.");
+        (r.colEnCours ? "" : ` ⚠ Colonne « ${P.colonneEnCours} » introuvable : toutes les lignes sont prises.`);
       rendre();
     } catch (e) { console.error(e); document.getElementById("app").replaceChildren(h("div", { class: "erreur large" }, e.message || String(e))); }
     finally { enCours = null; }
@@ -350,6 +376,7 @@ async function demarrer(force) {
 // Module « Actions » : une ligne par action
 const MODULE = {
   fichierCsv: "actions_une_ligne_par_action.csv",
+  colonnesCourtes: ["ACTION", "CATÉGORIE", "TYPE D'ACTION", "INSTITUT(S)", "PAYS", "MONTANT (2026)"],
   titreTableau: "Table des actions — une ligne par action",
   aideTableau: "Actions en cours de la table Grist, avec leur montant 2026.",
   lignes: actions => actions.map(a => ({ a, m: a.montant })),
@@ -391,12 +418,17 @@ const MODULE = {
 };
 
 
+if (typeof grist === "undefined") {
+  document.getElementById("app").replaceChildren(h("div", { class: "erreur large" },
+    "L'API des widgets Grist n'a pas pu être chargée (script grist-plugin-api.js).\n→ Sur une instance Grist auto-hébergée, remplacer en haut du fichier l'adresse https://docs.getgrist.com/grist-plugin-api.js par https://<adresse de votre Grist>/grist-plugin-api.js."));
+  throw new Error("grist-plugin-api.js non chargé");
+}
 grist.ready({ requiredAccess: "full", allowSelectBy: false });
 let premier = true, minuterie = null, envois = 0;
-grist.onOptions(o => { OPTIONS = o || {}; if (premier) { premier = false; demarrer(); } });
-setTimeout(() => { if (premier) { premier = false; demarrer(); } }, 1500);
-// toute modification de la table relance la lecture (le premier envoi, au chargement, est ignoré)
-grist.onRecords(() => { if (envois++ === 0 || premier) return; clearTimeout(minuterie); minuterie = setTimeout(() => demarrer(true), 700); });
+grist.onOptions(o => { OPTIONS = o || {}; });       // options (table choisie…) : relues au prochain chargement
+premier = false; etape("Connexion à Grist…"); demarrer();
+// Pas d'abonnement aux modifications (grist.onRecords) : Grist enverrait toute la table au widget
+// en plus de la lecture, ce qui double le temps de chargement. « ↻ Actualiser » relit la table.
 </script>
 </body>
 </html>
