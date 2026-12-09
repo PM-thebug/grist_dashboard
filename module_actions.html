@@ -80,6 +80,23 @@ details.ref + details.ref { margin-top: 16px; }
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "type cat sect" "type inst inst"; }
 @media (max-width: 1100px) { .grille-graph { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "cat sect" "type type" "inst inst"; } }
 @media (max-width: 700px) { .grille-graph { grid-template-columns: minmax(0, 1fr); grid-template-areas: "cat" "sect" "type" "inst"; } }
+.popup-fond { position: fixed; inset: 0; z-index: 50; background: rgba(0, 40, 75, .35); display: grid; place-items: center; padding: 20px; }
+.popup { background: #fff; border-radius: 12px; box-shadow: 0 16px 48px rgba(0, 40, 75, .3); width: min(1100px, 100%); max-height: calc(100vh - 40px); display: flex; flex-direction: column; }
+.popup-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 18px; background: var(--bleuf); color: #fff; border-radius: 12px 12px 0 0; }
+.popup-tete h2 { margin: 0; font-size: 17px; }
+.popup-tete .fermer { background: transparent; color: #fff; border-color: rgba(255,255,255,.4); }
+.popup-corps { padding: 16px 18px; overflow: auto; }
+button.info { background: var(--grisc); }
+button.reinit:disabled { opacity: .45; cursor: default; }
+button.reinit.actif { border-color: var(--bleuf); font-weight: 600; }
+button.effacer { padding: 2px 8px; font-size: 12.5px; }
+table.fixe { table-layout: fixed; min-width: 0; }
+table.fixe td, table.fixe th { max-width: none; overflow: hidden; text-overflow: ellipsis; }
+th { position: sticky; }
+.poignee { position: absolute; top: 0; right: 0; width: 7px; height: 100%; cursor: col-resize; z-index: 2; }
+.poignee:hover, body.redim .poignee { background: rgba(0, 40, 75, .18); }
+body.redim { cursor: col-resize; user-select: none; }
+.entete { min-width: 0; } .entete .tri { overflow: hidden; text-overflow: ellipsis; }
 .etat { padding: 8px 16px 0; color: var(--doux); font-size: 12.5px; }
 main { padding: 12px 16px 32px; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr)); }
 .carte { background: var(--carte); border: 1px solid var(--ligne); border-radius: 10px; padding: 14px 16px; min-width: 0; }
@@ -143,7 +160,7 @@ tbody tr:nth-child(odd) { background: #f3f4f7; }
 // ============================================================================
 // PARAMÈTRES COMMUNS (identiques dans les trois modules)
 // ============================================================================
-const VERSION = "9 déc. 2026 · v2.1";
+const VERSION = "9 déc. 2026 · v2.3";
 const P = {
   // Colonnes de la table des actions (libellé Grist ; le widget ignore casse, accents et ponctuation)
   colonnes: { action: "ACTION", categorie: "CATEGORIE D'ACTION", type: "TYPE D'ACTION", institut: "INSTITUT",
@@ -377,7 +394,7 @@ const F = {};                                         // filtres actifs : { cle:
 let RECHERCHE = "";                                   // recherche libre
 let OUVERT = null;                                    // liste de filtre dépliée
 const choix = cle => F[cle] || (F[cle] = new Set());
-const TAB = { tri: null, page: 1 };   // état du tableau (toujours affiché)
+const TAB = { tri: null, page: 1, largeurs: {} };   // état du tableau (toujours affiché)
 let TOUTES = [], UTILISES = new Set(), NUM = 0;    // toutes les lignes ; filtres présents sur un graphique ; n° de liste
 let couleurCat = {};
 
@@ -423,7 +440,7 @@ function barres(r, opts = {}) {
   const f = opts.filtre && MODULE.filtres.find(x => x.cle === opts.filtre);
   if (!f) return barresSeules(r, opts);
   UTILISES.add(f.cle);
-  return h("div", {}, h("div", { class: "barre-outils" }, boutonFiltre(f)),
+  return h("div", {}, h("div", { class: "barre-outils" }, effacer(f.cle), boutonFiltre(f)),
     barresSeules(r, opts));
 }
 function barresSeules(r, { fmt = fmtCourt, filtre, couleur = () => C.bleuf, segments = false, max: maxImpose, colonnes = 1 } = {}) {
@@ -463,7 +480,7 @@ function barresInstituts(lignes) {
     h("div", { class: "piste" }, v == null ? null : h("div", { class: "seg" + (CLAIRES.has(coul) ? " clair" : ""), style: { width: (v / max * 100) + "%", background: coul } })),
     h("div", { class: "val" }, v == null ? "—" : fmtCourt(v)));
   return h("div", {},
-    h("div", { class: "barre-outils" }, f ? boutonFiltre(f) : null,
+    h("div", { class: "barre-outils" }, effacer(cle), f ? boutonFiltre(f) : null,
       h("span", { class: "bascule" },
         h("button", { class: ROLE_INST === "porteur" ? "actif" : null, onclick: () => { ROLE_INST = "porteur"; rendre(); } }, "Actions portées"),
         h("button", { class: ROLE_INST === "financeur" ? "actif" : null, onclick: () => { ROLE_INST = "financeur"; rendre(); } }, "Actions financées"))),
@@ -473,6 +490,8 @@ function barresInstituts(lignes) {
       h("div", { class: "paire" }, barre(x, x.v, C.bleuf, "montant réel"), barre(x, x.n, C.jaune, "pour 1000 chercheurs")))))
       : h("p", { class: "vide" }, "Aucune donnée pour ces filtres."));
 }
+// Petit bouton « ✕ » à côté de la liste d'un graphique quand ce filtre est posé
+const effacer = cle => choix(cle).size ? h("button", { class: "effacer", title: "Retirer ce filtre", onclick: e => { e.stopPropagation(); choix(cle).clear(); TAB.page = 1; rendre(); } }, "✕") : null;
 const zone = (nom, el) => { el.style.gridArea = nom; return el; };
 const pastille = (c, t) => h("span", { style: { "--c": c, "--b": CLAIRES.has(c) ? C.bleuf : "transparent" } }, t);
 // Carte : titre à gauche ; la liste de filtre de son graphique (.barre-outils) est remontée en haut à droite
@@ -512,20 +531,88 @@ const METHODE = [
 ];
 // Couleur d'une catégorie du référentiel : couleur fixe (comme les graphiques)
 const couleurRef = cat => couleurFixe(cat) || couleurCat[cat] || C.grisf;
-function referentiel() {
+// Fenêtre (popup) au-dessus de la page ; fermée par ✕, clic à côté ou Échap
+function popup(titre, ...contenu) {
+  fermerPopup();
+  const fond = h("div", { class: "popup-fond", onclick: e => { if (e.target === fond) fermerPopup(); } },
+    h("div", { class: "popup", role: "dialog", "aria-label": titre },
+      h("div", { class: "popup-tete" }, h("h2", {}, titre), h("button", { class: "fermer", title: "Fermer", onclick: fermerPopup }, "✕")),
+      h("div", { class: "popup-corps" }, contenu)));
+  document.body.append(fond);
+}
+function fermerPopup() { document.querySelectorAll(".popup-fond").forEach(x => x.remove()); }
+document.addEventListener("keydown", e => { if (e.key === "Escape") fermerPopup(); });
+
+function popupCategories() {
   const bloc = ([cat, types]) => { const c = couleurRef(cat);
     return h("div", { class: "ref-cat" },
       h("div", { class: "ref-titre" }, h("i", { style: { background: c, borderColor: CLAIRES.has(c) ? C.bleuf : "transparent" } }), cat),
       types.map(([t, d]) => h("div", { class: "ref-type" }, h("b", {}, t), d ? h("span", {}, d) : null))); };
   const parNom = Object.fromEntries(REFERENTIEL.map(r => [r[0], r]));
-  return h("section", { class: "carte large" },
-    h("details", { class: "ref", open: true }, h("summary", {}, h("h2", {}, "Catégories et types d'action")),
-      h("div", { class: "ref-grille" }, COLONNES_REF.map(col => h("div", { class: "ref-col" }, col.map(c => bloc(parNom[c])))))),
-    h("details", { class: "ref", open: true }, h("summary", {}, h("h2", {}, "Sources des données et méthode de calcul")),
-      h("p", { class: "source" }, "Source des données : remontées d'information des instituts et tableaux de suivi DEI."),
-      h("div", { class: "ref-grille" }, METHODE.map(([t, puces], i) => h("div", { class: "ref-cat methode" },
-        h("div", { class: "ref-titre" }, h("span", { class: "num-rond" }, i + 1), t),
-        puces.map(p => h("div", { class: "ref-type" }, p)))))));
+  popup("Catégories et types d'action",
+    h("div", { class: "ref-grille" }, COLONNES_REF.map(col => h("div", { class: "ref-col" }, col.map(c => bloc(parNom[c]))))));
+}
+function popupMethode() {
+  popup("Sources des données et méthode de calcul",
+    h("p", { class: "source" }, "Source des données : remontées d'information des instituts et tableaux de suivi DEI."),
+    h("div", { class: "ref-grille" }, METHODE.map(([t, puces], i) => h("div", { class: "ref-cat" },
+      h("div", { class: "ref-titre" }, h("span", { class: "num-rond" }, i + 1), t),
+      puces.map(p => h("div", { class: "ref-type" }, p))))));
+}
+
+// ---- Export Excel (.xlsx) sans bibliothèque : fichiers XML du classeur réunis dans un zip non compressé
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function zip(fichiers) {                       // fichiers : [[nom, texte]]
+  const enc = new TextEncoder(), parts = [], centre = []; let pos = 0;
+  const u16 = v => [v & 255, (v >>> 8) & 255], u32 = v => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+  for (const [nom, txt] of fichiers) {
+    const n = enc.encode(nom), d = enc.encode(txt), c = crc32(d);
+    const commun = [...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(c), ...u32(d.length), ...u32(d.length), ...u16(n.length), ...u16(0)];
+    const tete = new Uint8Array([...u32(0x04034b50), ...commun]);
+    parts.push(tete, n, d);
+    centre.push(new Uint8Array([...u32(0x02014b50), ...u16(20), ...commun, ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(pos)]), n);
+    pos += tete.length + n.length + d.length;
+  }
+  const tailleCentre = centre.reduce((s, x) => s + x.length, 0);
+  const fin = new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(fichiers.length), ...u16(fichiers.length), ...u32(tailleCentre), ...u32(pos), ...u16(0)]);
+  return new Blob([...parts, ...centre, fin], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+}
+function classeurXlsx(entetes, lignes, largeurs, feuille = "Données") {
+  const x = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
+  const col = i => { let s = ""; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+  const cell = (v, r, i, st) => typeof v === "number" && isFinite(v) ? `<c r="${col(i)}${r}"${st ? ` s="${st}"` : ""}><v>${v}</v></c>`
+    : v === "" || v == null ? "" : `<c r="${col(i)}${r}" t="inlineStr"${st ? ` s="${st}"` : ""}><is><t xml:space="preserve">${x(v)}</t></is></c>`;
+  const rows = [`<row r="1">${entetes.map((e, i) => cell(e, 1, i, 1)).join("")}</row>`,
+    ...lignes.map((l, k) => `<row r="${k + 2}">${l.map((v, i) => cell(v, k + 2, i, typeof v === "number" && v >= 1e3 ? 2 : 0)).join("")}</row>`)];
+  const cols = `<cols>${largeurs.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${Math.max(6, Math.round(w / 7))}" customWidth="1"/>`).join("")}</cols>`;
+  const ref = `A1:${col(entetes.length - 1)}${lignes.length + 1}`;
+  return zip([
+    ["[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
+    ["_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ["xl/workbook.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${x(feuille.slice(0, 31))}" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+    ["xl/_rels/workbook.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+    ["xl/styles.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0 &quot;€&quot;"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FF1F3864"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9E1F2"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
+    ["xl/worksheets/sheet1.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>${cols}<sheetData>${rows.join("")}</sheetData><autoFilter ref="${ref}"/></worksheet>`]
+  ]);
+}
+// Largeur d'une colonne du tableau : réglée à la souris (TAB.largeurs), sinon estimée d'après son contenu
+function largeurCol(c, lignes) {
+  if (TAB.largeurs[c.t]) return TAB.largeurs[c.t];
+  const n = Math.max(0, ...lignes.slice(0, 60).map(x => texteCol(c, x).length));
+  return Math.max(Math.round(c.t.length * 8.6 + 48), Math.min(320, Math.round(n * 7.2 + 18)));
+}
+function poignee(c) {                         // bord droit d'un en-tête : tirer pour régler la largeur
+  return h("span", { class: "poignee", title: "Glisser pour régler la largeur", onclick: e => e.stopPropagation(),
+    onmousedown: e => {
+      e.preventDefault(); e.stopPropagation();
+      const th = e.target.closest("th"), colEl = th.closest("table").querySelectorAll("col")[th.cellIndex], x0 = e.clientX, w0 = th.getBoundingClientRect().width;
+      document.body.classList.add("redim");
+      const bouger = ev => { const w = Math.max(50, Math.round(w0 + ev.clientX - x0)); colEl.style.width = w + "px"; TAB.largeurs[c.t] = w; };
+      const lacher = () => { document.removeEventListener("mousemove", bouger); document.removeEventListener("mouseup", lacher); document.body.classList.remove("redim"); };
+      document.addEventListener("mousemove", bouger); document.addEventListener("mouseup", lacher);
+    },
+    ondblclick: e => { e.stopPropagation(); delete TAB.largeurs[c.t]; rendre(); } });
 }
 
 // Valeurs affichées d'une colonne : listes réduites à leurs valeurs uniques
@@ -538,27 +625,28 @@ function tableau(lignes) {
   if (TAB.tri) { const c = cols.find(x => x.t === TAB.tri.col);
     if (c) l = l.slice().sort((a, b) => { const va = valeursCol(c, a), vb = valeursCol(c, b);
       return TAB.tri.sens * (typeof va === "number" && typeof vb === "number" ? va - vb : texte(va).localeCompare(texte(vb), "fr")); }); }
-  const vues = l.slice(0, TAB.page * P.lignesParPage);
-  const csv = () => {
-    const q = t => { t = String(t).replace(/[  ]/g, " "); return /[;"\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
-    const txt = [cols.map(c => q(c.t)).join(";"), ...l.map(x => cols.map(c => { const v = valeursCol(c, x);
-      return q(typeof v === "number" ? String(Math.round(v * 100) / 100).replace(".", ",") : Array.isArray(v) ? v.join(", ") : texte(v)); }).join(";"))].join("\r\n");
-    const a = h("a", { href: URL.createObjectURL(new Blob(["﻿" + txt], { type: "text/csv;charset=utf-8" })), download: MODULE.fichierCsv });
+  const vues = l;                                     // toutes les lignes affichées
+  const largeurs = cols.map(c => largeurCol(c, l));
+  const excel = () => {
+    const vals = l.map(x => cols.map(c => { const v = valeursCol(c, x); return Array.isArray(v) ? v.join(", ") : typeof v === "number" ? Math.round(v * 100) / 100 : texte(v); }));
+    const a = h("a", { href: URL.createObjectURL(classeurXlsx(cols.map(c => c.t), vals, largeurs, MODULE.titreTableau)), download: MODULE.fichierCsv.replace(/\.csv$/, ".xlsx") });
     document.body.append(a); a.click(); a.remove();
   };
   return h("section", { class: "carte large" },
     h("div", { class: "outils" }, h("h2", {}, MODULE.titreTableau),
-      h("span", { class: "compte" }, `${fmtN(l.length)} ligne${l.length > 1 ? "s" : ""}` + (l.length > vues.length ? ` — ${fmtN(vues.length)} affichées` : "")),
-      h("button", { onclick: csv, title: "Télécharger les lignes filtrées (s'ouvre dans Excel)" }, "⬇ CSV")),
-    h("div", { class: "tablo" }, h("table", {},
+      h("span", { class: "compte" }, `${fmtN(l.length)} ligne${l.length > 1 ? "s" : ""}`),
+      h("button", { onclick: excel, title: "Télécharger les lignes filtrées au format Excel" }, "⬇ Excel"),
+),
+    h("div", { class: "tablo" }, h("table", { class: "fixe", style: { width: largeurs.reduce((s, w) => s + w, 0) + "px" } },
+      h("colgroup", {}, largeurs.map(w => h("col", { style: { width: w + "px" } }))),
       h("thead", {}, h("tr", {}, cols.map(c => { const f = filtreCol(c);
         return h("th", {}, h("div", { class: "entete" },
           h("span", { class: "tri", title: "Trier", onclick: () => { TAB.tri = TAB.tri && TAB.tri.col === c.t ? { col: c.t, sens: -TAB.tri.sens } : { col: c.t, sens: 1 }; rendre(); } },
             c.t, TAB.tri && TAB.tri.col === c.t ? (TAB.tri.sens > 0 ? " ▲" : " ▼") : ""),
-          f ? boutonFiltre(f, { recherche: true, icone: true }) : null)); }))),
+          f ? boutonFiltre(f, { recherche: true, icone: true }) : null), poignee(c)); }))),
       h("tbody", {}, vues.map(x => h("tr", {}, cols.map(c => { const v = valeursCol(c, x), t = texteCol(c, x);
         return h("td", { class: typeof v === "number" && c.f ? "num" : null, title: t.length > 40 ? t : null }, t); })))))),
-    l.length > vues.length ? h("button", { class: "plus", onclick: () => { TAB.page++; rendre(); } }, `Afficher ${fmtN(Math.min(P.lignesParPage, l.length - vues.length))} lignes de plus`) : null);
+    null);
 }
 
 // Filtres : ceux des graphiques (MODULE.filtres) et un par colonne du tableau. Une colonne qui
@@ -613,8 +701,12 @@ function bandeauHaut() {
   const surColonne = new Set(MODULE.colonnes.map(c => c.cle).filter(Boolean));
   const fh = MODULE.filtreHaut && MODULE.filtres.find(f => f.cle === MODULE.filtreHaut);
   const autres = MODULE.filtres.filter(f => f !== fh && !f.masque && !UTILISES.has(f.cle) && !surColonne.has(f.cle));
-  return h("div", { class: "large haut" }, fh ? boutonFiltre(fh) : null, autres.map(f => boutonFiltre(f)), h("span", { class: "espace" }),
-    actifs ? h("button", { onclick: () => { for (const k of Object.keys(F)) F[k].clear(); OUVERT = null; TAB.page = 1; rendre(); } }, "Tout effacer") : null,
+  return h("div", { class: "large haut" }, fh ? boutonFiltre(fh) : null, autres.map(f => boutonFiltre(f)),
+    h("button", { class: "info", onclick: e => { e.stopPropagation(); popupCategories(); } }, "Catégories et types d'action"),
+    h("button", { class: "info", onclick: e => { e.stopPropagation(); popupMethode(); } }, "Méthode de calcul"),
+    h("span", { class: "espace" }),
+    h("button", { class: actifs ? "reinit actif" : "reinit", disabled: !actifs || null, title: "Retirer tous les filtres (graphiques, financeur, colonnes du tableau)",
+      onclick: () => { for (const k of Object.keys(F)) F[k].clear(); OUVERT = null; TAB.page = 1; rendre(); } }, "↺ Réinitialiser les filtres"),
     h("button", { title: "Relire la table Grist", onclick: () => demarrer(true) }, "↻ Actualiser"));
 }
 // Fermer la liste dépliée : clic ailleurs ou Échap
@@ -629,7 +721,7 @@ function rendre() {
   try {
     const cartes = MODULE.vue(lignes, TOUTES);            // les graphiques déclarent leurs filtres (UTILISES)
     const tab = tableau(lignes);
-    app.replaceChildren(bandeauHaut(), cartes[0], referentiel(), ...cartes.slice(1), tab);
+    app.replaceChildren(bandeauHaut(), ...cartes, tab);
     placerPanneau();
     const c = app.querySelector(".panneau .cherche"); if (c) c.focus();
   }
