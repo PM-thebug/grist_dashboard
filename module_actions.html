@@ -76,6 +76,10 @@ details.ref + details.ref { margin-top: 16px; }
 .ref-type span { display: block; color: #4a5f70; font-style: italic; font-size: 12.5px; }
 .num-rond { display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; border-radius: 50%; background: var(--jaune); border: 1px solid var(--bleuf); font-size: 13px; }
 .source { margin: -4px 0 10px; color: var(--doux); font-size: 13px; }
+.grille-graph { grid-column: 1 / -1; display: grid; gap: 14px; align-items: stretch;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "type cat sect" "type inst inst"; }
+@media (max-width: 1100px) { .grille-graph { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "cat sect" "type type" "inst inst"; } }
+@media (max-width: 700px) { .grille-graph { grid-template-columns: minmax(0, 1fr); grid-template-areas: "cat" "sect" "type" "inst"; } }
 .etat { padding: 8px 16px 0; color: var(--doux); font-size: 12.5px; }
 main { padding: 12px 16px 32px; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr)); }
 .carte { background: var(--carte); border: 1px solid var(--ligne); border-radius: 10px; padding: 14px 16px; min-width: 0; }
@@ -139,7 +143,7 @@ tbody tr:nth-child(odd) { background: #f3f4f7; }
 // ============================================================================
 // PARAMÈTRES COMMUNS (identiques dans les trois modules)
 // ============================================================================
-const VERSION = "9 déc. 2026 · v2.0";
+const VERSION = "9 déc. 2026 · v2.1";
 const P = {
   // Colonnes de la table des actions (libellé Grist ; le widget ignore casse, accents et ponctuation)
   colonnes: { action: "ACTION", categorie: "CATEGORIE D'ACTION", type: "TYPE D'ACTION", institut: "INSTITUT",
@@ -469,6 +473,7 @@ function barresInstituts(lignes) {
       h("div", { class: "paire" }, barre(x, x.v, C.bleuf, "montant réel"), barre(x, x.n, C.jaune, "pour 1000 chercheurs")))))
       : h("p", { class: "vide" }, "Aucune donnée pour ces filtres."));
 }
+const zone = (nom, el) => { el.style.gridArea = nom; return el; };
 const pastille = (c, t) => h("span", { style: { "--c": c, "--b": CLAIRES.has(c) ? C.bleuf : "transparent" } }, t);
 // Carte : titre à gauche ; la liste de filtre de son graphique (.barre-outils) est remontée en haut à droite
 function carte(titre, st, ...contenu) {
@@ -690,15 +695,17 @@ const MODULE = {
         h("div", { class: "tuiles" }, tuile("Actions en cours", fmtN(lignes.length), pt(lignes.length, TOUTES.length)),
           tuile("Montant total 2026", fmtCourt(m), pt(m, TOUTES.reduce((s, l) => s + l.m, 0))),
           tuile("Actions financées", fmtN(nf), pt(nf, TOUTES.filter(l => l.m > 0).length)), tuile("Montant moyen par action financée", fmtCourt(m / nf))))),
-      carte("Montant par catégorie d'action", null,
-        barres(classement(L("categorie"), l => l.a.categorie, l => l.m, { top: 0 }), { filtre: "categorie", couleur: l => couleurCat[l.lib] || C.grisf })),
-      carte("Montant par secteur géographique DEI", null,
-        barres(classement(L("secteur"), l => l.a.secteurs, l => l.m, { top: 0 }), { filtre: "secteur" })),
-      large(carte("Montant par type d'action", null,
-        barres(classement(L("type"), l => l.a.type, l => l.m, { top: 0 }), { filtre: "type", colonnes: 2, couleur: l => couleurCat[typeCat[l.lib]] || C.grisf }))),
-      large(carte(`Montant par institut — actions ${ROLE_INST === "porteur" ? "portées" : "financées"}`, null,
-        barresInstituts(L(["institut", "financeur"])),
-        h("div", { class: "legende" }, pastille(C.bleuf, "Montant réel"), pastille(C.jaune, "Montant pour 1000 chercheurs"))))
+      // Disposition : type d'action à gauche sur toute la hauteur ; catégorie et secteur en haut à droite ; institut en bas à droite
+      h("div", { class: "grille-graph" },
+        zone("type", carte("Montant par type d'action", null,
+          barres(classement(L("type"), l => l.a.type, l => l.m, { top: 0 }), { filtre: "type", couleur: l => couleurCat[typeCat[l.lib]] || C.grisf }))),
+        zone("cat", carte("Montant par catégorie d'action", null,
+          barres(classement(L("categorie"), l => l.a.categorie, l => l.m, { top: 0 }), { filtre: "categorie", couleur: l => couleurCat[l.lib] || C.grisf }))),
+        zone("sect", carte("Montant par secteur géographique DEI", null,
+          barres(classement(L("secteur"), l => l.a.secteurs, l => l.m, { top: 0 }), { filtre: "secteur" }))),
+        zone("inst", carte(`Montant par institut — actions ${ROLE_INST === "porteur" ? "portées" : "financées"}`, null,
+          barresInstituts(L(["institut", "financeur"])),
+          h("div", { class: "legende" }, pastille(C.bleuf, "Montant réel"), pastille(C.jaune, "Montant pour 1000 chercheurs")))))
     ];
   }
 };
