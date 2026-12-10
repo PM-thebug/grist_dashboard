@@ -160,7 +160,7 @@ tbody tr:nth-child(odd) { background: #f3f4f7; }
 // ============================================================================
 // PARAMÈTRES COMMUNS (identiques dans les trois modules)
 // ============================================================================
-const VERSION = "9 déc. 2026 · v2.3";
+const VERSION = "9 déc. 2026 · v2.4";
 const P = {
   // Colonnes de la table des actions (libellé Grist ; le widget ignore casse, accents et ponctuation)
   colonnes: { action: "ACTION", categorie: "CATEGORIE D'ACTION", type: "TYPE D'ACTION", institut: "INSTITUT",
@@ -168,7 +168,8 @@ const P = {
     partenaires: "PARTENAIRE(S)", pays: "PAYS", codePays: "CODE PAYS", ville: "VILLE", titre: "TITRE (FR)",
     unite: "UNITE PORTEUR", tutelle: "TUTELLE UNITE  PORTEUR", montant: "MONTANT (2026)",
     debut: "DEBUT", fin: "FIN", subfield: "OA_subfield", source: "SOURCE FINANCEMENT",
-    renouvellement: "RENOUVELLEMENT", titreEn: "TITLE (EN)", motsCles: "OA_kw" },
+    renouvellement: "RENOUVELLEMENT", titreEn: "TITLE (EN)", motsCles: "OA_kw",
+    field: "$OA_field", domaine: "OA_domain", topic: "OA_p_topic" },
   colonneEnCours: "ACTIONS EN COURS",   // seules les actions dont cette colonne vaut…
   valeurEnCours: "OUI",                 // …cette valeur sont gardées (casse et espaces ignorés)
   // Effectifs de chercheurs par institut (code), pour les montants « pour 1000 chercheurs ».
@@ -379,7 +380,8 @@ async function charger(options) {
       montant: enNombre(v("montant")), debut: annee(v("debut")), fin: annee(v("fin")), subfield: txt("subfield"),
       pays: liste(v("pays")), codes: liste(v("codePays")), partenaires: liste(v("partenaires")), villes: liste(v("ville")),
       source: txt("source"), renouvellement: annee(v("renouvellement")), titreEn: txt("titreEn"),
-      motsCles: uniques(liste(v("motsCles"))), porteurs: uniques(liste(v("porteur"))), partFin: financeurs(v("source"), enNombre(v("montant"))) });
+      motsCles: uniques(liste(v("motsCles"))), porteurs: uniques(liste(v("porteur"))),
+      field: txt("field"), domaine: DOMAINES[txt("domaine")] || txt("domaine"), topic: txt("topic"), partFin: financeurs(v("source"), enNombre(v("montant"))) });
     const a = actions[actions.length - 1]; a.financeursInst = Object.keys(a.partFin).filter(k => k !== "DEI");
   }
   const effNom = {}; for (const [c, e] of Object.entries(effectifs)) effNom[nomDe(c)] = e;
@@ -398,6 +400,16 @@ const TAB = { tri: null, page: 1, largeurs: {} };   // état du tableau (toujour
 let TOUTES = [], UTILISES = new Set(), NUM = 0;    // toutes les lignes ; filtres présents sur un graphique ; n° de liste
 let couleurCat = {};
 
+// Domaines OpenAlex (traduits et colorés comme dans le script R)
+const DOMAINES = { "Physical Sciences": "Sciences physiques", "Life Sciences": "Sciences de la vie", "Health Sciences": "Sciences de la santé", "Social Sciences": "Sciences sociales" };
+const COULEURS_DOMAINES = { "Sciences physiques": C.bleuf, "Sciences de la vie": C.vert, "Sciences de la santé": C.orange, "Sciences sociales": C.violet };
+// Nombre de valeurs distinctes de ident(l) par clé (ex. porteurs distincts par institut), trié décroissant
+function distinctsPar(lignes, cles, ident, top = 0) {
+  const g = new Map();
+  for (const l of lignes) for (const k of [].concat(cles(l)).filter(Boolean)) { if (!g.has(k)) g.set(k, new Set()); g.get(k).add(ident(l)); }
+  const tout = [...g].map(([lib, e]) => ({ lib, v: e.size, seg: {} })).sort((a, b) => b.v - a.v);
+  return { lignes: top ? tout.slice(0, top) : tout, total: tout.length };
+}
 // Couleurs fixes des catégories (comme les diapositives du script R)
 const couleurFixe = c => { const n = norm(c);
   return n.startsWith("OUTILS") ? C.bleuf : n.includes("AFRIQUE") ? C.jaune : n.startsWith("AAPFINANCESINST") ? C.violet : n.startsWith("AAPFINANCESDEI") ? C.grisf
