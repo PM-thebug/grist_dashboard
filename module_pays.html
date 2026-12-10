@@ -28,7 +28,7 @@ button:hover { border-color: var(--grisf); }
 button.choix { max-width: 280px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 button.choix b { color: var(--doux); font-weight: 600; }
 button.actif, .choix.actif { border-color: var(--bleuf); box-shadow: 0 0 0 1px var(--bleuf); background: #fffbe0; }
-.panneau { position: fixed; z-index: 30; width: min(360px, 90vw); background: #fff;
+.panneau { position: fixed; z-index: 70; width: min(360px, 90vw); background: #fff;
   border: 1px solid var(--ligne); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 40, 75, .18); padding: 8px; }
 .panneau .cherche { width: 100%; max-width: none; margin-bottom: 6px; }
 .actions-panneau { display: flex; gap: 6px; margin-bottom: 6px; }
@@ -97,6 +97,33 @@ th { position: sticky; }
 .poignee:hover, body.redim .poignee { background: rgba(0, 40, 75, .18); }
 body.redim { cursor: col-resize; user-select: none; }
 .entete { min-width: 0; } .entete .tri { overflow: hidden; text-overflow: ellipsis; }
+.actions-carte { display: inline-flex; gap: 4px; margin-left: 6px; }
+.actions-carte button { font-size: 13px; padding: 2px 8px; background: transparent; line-height: 20px; }
+.tete { align-items: center; }
+.tete h2 { flex: 1 1 auto; }
+.fond-agrandi { position: fixed; inset: 0; z-index: 50; background: rgba(0, 40, 75, .4); display: grid; place-items: center; padding: 2vh 2vw; }
+.carte-agrandie { width: min(1500px, 96vw); max-height: 94vh; overflow: auto; box-shadow: 0 16px 48px rgba(0, 40, 75, .3); grid-area: auto !important; }
+.carte-agrandie h2 { font-size: 20px; }
+.carte-agrandie .barres { gap: 7px 12px; }
+.carte-agrandie .barres .lib, .carte-agrandie .barres .val { font-size: 16px; }
+.carte-agrandie .barres .piste { height: 26px; }
+.carte-agrandie .double .piste { height: 20px; } .carte-agrandie .double .val { font-size: 14.5px; }
+.carte-agrandie .tuile .v { font-size: 34px; } .carte-agrandie .legende { font-size: 15px; }
+.place-agrandie { display: grid; place-items: center; min-height: 120px; }
+.pied-image { margin: 10px 0 0; font-size: 11.5px; color: var(--doux); }
+.anneau { display: grid; grid-template-columns: minmax(120px, 190px) 1fr; gap: 10px 14px; align-items: center; }
+.grille-graph .anneau, .carte-image .anneau { grid-template-columns: 1fr; justify-items: center; } .grille-graph .anneau-svg, .carte-image .anneau-svg { width: min(210px, 100%); }
+.anneau-svg svg { width: 100%; height: auto; display: block; }
+.anneau-svg circle.part { cursor: pointer; transition: opacity .15s; } .anneau-svg circle.part:hover { opacity: .8; }
+.anneau-svg circle.estompe { opacity: .3; }
+.anneau-svg text { pointer-events: none; }
+.anneau-total { font-size: 19px; font-weight: 700; fill: var(--bleuf); } .anneau-sous { font-size: 12px; fill: var(--doux); }
+.anneau-legende { display: grid; gap: 4px; width: 100%; font-size: 13.5px; }
+.anneau-legende .item { display: grid; grid-template-columns: 12px 1fr auto 48px; gap: 7px; align-items: center; cursor: pointer; padding: 2px 4px; border-radius: 4px; }
+.anneau-legende .item:hover { background: var(--grisc); } .anneau-legende .item.choisi { font-weight: 700; } .anneau-legende .item.estompe { opacity: .45; }
+.anneau-legende i { width: 12px; height: 12px; border: 1px solid transparent; }
+.anneau-legende .v, .anneau-legende .p { text-align: right; font-variant-numeric: tabular-nums; color: var(--doux); white-space: nowrap; }
+.carte-agrandie .anneau { grid-template-columns: 340px 1fr; } .carte-agrandie .anneau-legende { font-size: 17px; }
 .etat { padding: 8px 16px 0; color: var(--doux); font-size: 12.5px; }
 main { padding: 12px 16px 32px; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr)); }
 .carte { background: var(--carte); border: 1px solid var(--ligne); border-radius: 10px; padding: 14px 16px; min-width: 0; }
@@ -160,7 +187,7 @@ tbody tr:nth-child(odd) { background: #f3f4f7; }
 // ============================================================================
 // PARAMÈTRES COMMUNS (identiques dans les trois modules)
 // ============================================================================
-const VERSION = "10 déc. 2026 · v2.5";
+const VERSION = "10 déc. 2026 · v2.8";
 const P = {
   // Colonnes de la table des actions (libellé Grist ; le widget ignore casse, accents et ponctuation)
   colonnes: { action: "ACTION", categorie: "CATEGORIE D'ACTION", type: "TYPE D'ACTION", institut: "INSTITUT",
@@ -169,7 +196,7 @@ const P = {
     unite: "UNITE PORTEUR", tutelle: "TUTELLE UNITE  PORTEUR", montant: "MONTANT (2026)",
     debut: "DEBUT", fin: "FIN", subfield: "OA_subfield", source: "SOURCE FINANCEMENT",
     renouvellement: "RENOUVELLEMENT", titreEn: "TITLE (EN)", motsCles: "OA_kw",
-    catPersonnel: "CATEGORIE PERSONNEL", permanent: "PERMANENT PERSONNEL",
+    catPersonnel: "NOM_PORTEUR_PERSONNEL_CATEGORIE", permanent: "NOM_PORTEUR_PERSONNEL_PERMANENT", sexe: "SEXE PORTEUR",
     field: "$OA_field", domaine: "OA_domain", topic: "OA_p_topic" },
   colonneEnCours: "ACTIONS EN COURS",   // seules les actions dont cette colonne vaut…
   valeurEnCours: "OUI",                 // …cette valeur sont gardées (casse et espaces ignorés)
@@ -177,7 +204,7 @@ const P = {
   // Si le document Grist contient une table dont le nom contient « EFFECTIF », avec les colonnes
   // « institut » et « effectif », ses valeurs remplacent celles-ci.
   effectifs: { INSIS: 918, INSB: 2356, INSHS: 1665, INS2I: 599, INSU: 914, IN2P3: 512, INC: 1444, INSMI: 421, INP: 1190, INEE: 698 },
-  facultatives: ["catPersonnel", "permanent"],   // colonnes utilisées par le module chercheurs seulement (pas d'alerte si absentes)
+  facultatives: ["catPersonnel", "permanent", "sexe"],   // colonnes utilisées par le module chercheurs seulement (pas d'alerte si absentes)
   top: 20,                // barres affichées dans les classements
   lignesParPage: 50,      // lignes du tableau affichées avant « Afficher plus »
   categorieAfrique: "PLAN AFRIQUE",
@@ -214,6 +241,8 @@ function h(tag, attrs, ...enfants) {
   return el;
 }
 // Découpe « a, "b, c", d » en ["a", "b, c", "d"] (virgule protégée entre guillemets ; listes Grist acceptées)
+// Valeur booléenne (case à cocher Grist, VRAI/FAUX, OUI/NON, 1/0) -> « Vrai » / « Faux »
+const vraiFaux = x => { const t = norm(String(x)); return ["TRUE", "VRAI", "OUI", "1", "YES"].includes(t) ? "Vrai" : ["FALSE", "FAUX", "NON", "0", "NO"].includes(t) ? "Faux" : squish(x); };
 function liste(v) {
   if (v == null || v === "") return [];
   if (Array.isArray(v)) return v.filter(x => x !== "L" && x != null && x !== "").map(x => squish(x));
@@ -383,7 +412,7 @@ async function charger(options) {
       pays: liste(v("pays")), codes: liste(v("codePays")), partenaires: liste(v("partenaires")), villes: liste(v("ville")),
       source: txt("source"), renouvellement: annee(v("renouvellement")), titreEn: txt("titreEn"),
       motsCles: uniques(liste(v("motsCles"))), porteurs: uniques(liste(v("porteur"))),
-      catPersonnel: liste(v("catPersonnel")), permanent: liste(v("permanent")),
+      catPersonnel: liste(v("catPersonnel")), permanent: liste(v("permanent")).map(vraiFaux), sexe: liste(v("sexe")),
       field: txt("field"), domaine: DOMAINES[txt("domaine")] || txt("domaine"), topic: txt("topic"), partFin: financeurs(v("source"), enNombre(v("montant"))) });
     const a = actions[actions.length - 1]; a.financeursInst = Object.keys(a.partFin).filter(k => k !== "DEI");
   }
@@ -517,7 +546,7 @@ const estIRx = l => norm(l.a.categorie).startsWith("OUTILS");
 const carteIRx = () => carte("OUTILS IR-x — montant par type", null,
   barres(classement(L("type").filter(estIRx), l => l.a.type, l => l.m, { top: 0 }), { filtre: "type", couleur: () => C.bleuf }));
 const carteSecteur = () => carte("Montant par secteur géographique DEI", null,
-  barres(classement(L("secteur"), l => l.a.secteurs, l => l.m, { top: 0 }), { filtre: "secteur" }));
+  anneau(classement(L("secteur"), l => l.a.secteurs, l => l.m, { top: 0 }), { filtre: "secteur" }));
 const carteInstituts = () => carte(`Montant par institut — actions ${ROLE_INST === "porteur" ? "portées" : "financées"}`, null,
   barresInstituts(L(["institut", "financeur"])),
   h("div", { class: "legende" }, pastille(C.bleuf, "Montant réel"), pastille(C.jaune, "Montant pour 1000 chercheurs")));
@@ -535,6 +564,47 @@ function bascule(el, options, actuel, choisir) {
   const b = h("span", { class: "bascule" }, options.map(([v, t]) => h("button", { class: v === actuel ? "actif" : null, onclick: e => { e.stopPropagation(); choisir(v); rendre(); } }, t)));
   const o = el.querySelector(".barre-outils"); if (o) o.append(b); else el.prepend(h("div", { class: "barre-outils" }, b));
   return el;
+}
+// Chiffres clés quand UN financeur est choisi dans la liste du haut (comme les présentations par financeur).
+// Calculés sur les lignes qui passent tous les filtres sauf « Financeur », pour retrouver aussi les actions
+// portées par l'institut et financées par la DEI. r = part de l'action portée par la ligne (pays, partenaire…).
+function tuilesFinanceur() {
+  const sel = choix("financeur"); if (sel.size !== 1) return null;
+  const x = [...sel][0], base = TOUTES.filter(l => passe(l, "financeur"));
+  const part = l => (l.a.montant ? l.m / l.a.montant : 0);
+  const somme = f => base.reduce((s, l) => s + f(l), 0);
+  const actions = f => new Set(base.filter(f).map(l => l.a)).size;
+  if (x === "DEI") return [tuile("Actions financées par la DEI", fmtN(actions(l => "DEI" in l.a.partFin))),
+    tuile("Montant financé par la DEI", fmtCourt(somme(l => (l.a.partFin.DEI || 0) * part(l))))];
+  const porte = l => l.a.instituts.includes(x), finance = l => x in l.a.partFin;
+  const propre = somme(l => (l.a.partFin[x] || 0) * part(l));
+  const dei = somme(l => porte(l) ? (l.a.partFin.DEI || 0) * part(l) / l.a.instituts.length : 0);
+  return [tuile("Nombre d'actions total en cours", fmtN(actions(l => porte(l) || finance(l)))),
+    tuile("Nombre d'actions financées par l'institut", fmtN(actions(finance))),
+    tuile("Montant financé par l'institut", fmtCourt(propre)),
+    tuile(`Financement DEI à destination des unités de ${x}`, fmtCourt(dei)),
+    tuile("Montant total (Institut + DEI)", fmtCourt(propre + dei))];
+}
+// Graphique en anneau : une part par valeur ; clic sur une part ou sur la légende = filtre (choix multiple)
+function anneau(r, { filtre, fmt = fmtCourt, couleur = (l, i) => PALETTE[i % PALETTE.length] } = {}) {
+  const f = filtre && MODULE.filtres.find(x => x.cle === filtre); if (f) UTILISES.add(f.cle);
+  const parts = r.lignes.filter(l => l.v > 0);
+  const outils = f ? h("div", { class: "barre-outils" }, effacer(f.cle), boutonFiltre(f)) : null;
+  if (!parts.length) return h("div", {}, outils, h("p", { class: "vide" }, "Aucune donnée pour ces filtres."));
+  const tot = parts.reduce((s, l) => s + l.v, 0), sel = f ? choix(f.cle) : new Set();
+  const R = 70, EP = 30, CIRC = 2 * Math.PI * R; let acc = 0;
+  const cols = parts.map((l, i) => couleur(l, i));
+  const segs = parts.map((l, i) => { const lg = l.v / tot * CIRC, gap = parts.length > 1 ? Math.min(1.5, lg / 3) : 0;
+    const t = `<circle data-i="${i}" class="part${sel.size && !sel.has(l.lib) ? " estompe" : ""}" cx="100" cy="100" r="${R}" fill="none" stroke="${cols[i]}" stroke-width="${EP}"
+      stroke-dasharray="${Math.max(0, lg - gap)} ${CIRC}" stroke-dashoffset="${-acc}" transform="rotate(-90 100 100)"><title>${l.lib} : ${fmt(l.v)} (${fmtPart(l.v / tot)})</title></circle>`;
+    acc += lg; return t; }).join("");
+  const svg = h("div", { class: "anneau-svg" });
+  svg.innerHTML = `<svg viewBox="0 0 200 200" role="img">${segs}<text x="100" y="98" text-anchor="middle" class="anneau-total">${fmt(tot)}</text><text x="100" y="118" text-anchor="middle" class="anneau-sous">total</text></svg>`;
+  if (f) svg.querySelectorAll("circle.part").forEach(c => c.addEventListener("click", e => { e.stopPropagation(); basculer(f.cle, parts[+c.dataset.i].lib); }));
+  return h("div", {}, outils, h("div", { class: "anneau" }, svg,
+    h("div", { class: "anneau-legende" }, parts.map((l, i) => h("div", { class: "item" + (sel.has(l.lib) ? " choisi" : sel.size ? " estompe" : ""), onclick: f ? () => basculer(f.cle, l.lib) : null },
+      h("i", { style: { background: cols[i], borderColor: CLAIRES.has(cols[i]) ? C.bleuf : "transparent" } }), h("span", { class: "l" }, l.lib),
+      h("span", { class: "v" }, fmt(l.v)), h("span", { class: "p" }, fmtPart(l.v / tot)))))));
 }
 const pastille = (c, t) => h("span", { style: { "--c": c, "--b": CLAIRES.has(c) ? C.bleuf : "transparent" } }, t);
 // Carte : titre à gauche ; la liste de filtre de son graphique (.barre-outils) est remontée en haut à droite
@@ -658,6 +728,54 @@ function poignee(c) {                         // bord droit d'un en-tête : tire
     ondblclick: e => { e.stopPropagation(); delete TAB.largeurs[c.t]; rendre(); } });
 }
 
+// ---- Agrandir un graphique (fenêtre au-dessus de la page, reste interactif) et télécharger une image
+let AGRANDI = null;                     // clé de la carte agrandie (zone de la grille ou « kpi »)
+function resumeFiltres() {
+  const t = [];
+  for (const f of tousFiltres()) { const s = choix(f.cle); if (s.size) t.push(`${f.lib} : ${[...s].join(", ")}`); }
+  return t.length ? "Filtres : " + t.join(" ; ") : "Sans filtre";
+}
+// Image PNG d'une carte : copie rendue hors écran, puis dessinée dans un canevas via un SVG
+// (foreignObject). Si le navigateur refuse l'export PNG, l'image est téléchargée en SVG.
+async function instantane(carte) {
+  const titre = (carte.querySelector("h2") || {}).textContent || "graphique";
+  const w = Math.ceil(carte.getBoundingClientRect().width);
+  const copie = carte.cloneNode(true);
+  copie.querySelectorAll(".actions-carte, .barre-outils, .panneau").forEach(e => e.remove());
+  copie.classList.remove("carte-agrandie"); copie.classList.add("carte-image"); copie.style.cssText = `width:${w}px;margin:0;grid-area:auto;box-shadow:none;max-height:none;overflow:visible`;
+  copie.append(h("p", { class: "pied-image" }, `Actions internationales CNRS (2026) — ${resumeFiltres()} — ${new Date().toLocaleDateString("fr-FR")}`));
+  const hors = h("div", { style: { position: "absolute", left: "-20000px", top: "0", width: w + "px" } }, copie);
+  document.body.append(hors);
+  const ht = Math.ceil(copie.getBoundingClientRect().height);
+  const css = [...document.querySelectorAll("style")].map(s => s.textContent).join("\n");
+  const corps = new XMLSerializer().serializeToString(copie), cs = getComputedStyle(document.body), police = cs.fontFamily, coul = cs.color;
+  hors.remove();
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w * 2}" height="${ht * 2}" viewBox="0 0 ${w} ${ht}"><foreignObject x="0" y="0" width="${w}" height="${ht}"><div xmlns="http://www.w3.org/1999/xhtml" style="background:#fff;font-family:${police.replace(/"/g, "'")};color:${coul}"><style>${css.replace(/<\/?style>/g, "")}</style>${corps}</div></foreignObject></svg>`;
+  const nom = titre.replace(/[^\p{L}\p{N}]+/gu, "_").replace(/^_|_$/g, "").slice(0, 60) || "graphique";
+  const telecharger = (blob, ext) => { const a = h("a", { href: URL.createObjectURL(blob), download: `${nom}.${ext}` }); document.body.append(a); a.click(); a.remove(); };
+  const blobSvg = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
+  try {
+    const img = new Image();
+    await new Promise((ok, ko) => { img.onload = ok; img.onerror = ko; img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); });
+    const cv = document.createElement("canvas"); cv.width = w * 2; cv.height = ht * 2;
+    const ctx = cv.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height); ctx.drawImage(img, 0, 0, cv.width, cv.height);
+    const png = await new Promise((ok, ko) => { try { cv.toBlob(b => b ? ok(b) : ko(new Error("vide")), "image/png"); } catch (e) { ko(e); } });
+    telecharger(png, "png");
+  } catch (e) { telecharger(blobSvg, "svg"); }
+}
+// Boutons « Agrandir » et « Image » en haut à droite de chaque carte (sauf le tableau)
+function boutonsCarte(carte, cle) {
+  carte.dataset.cle = cle;
+  const agr = AGRANDI === cle;
+  const b = h("span", { class: "actions-carte" },
+    h("button", { title: "Télécharger une image (PNG) de ce graphique", onclick: e => { e.stopPropagation(); instantane(carte); } }, "⬇"),
+    h("button", { title: agr ? "Réduire" : "Agrandir", onclick: e => { e.stopPropagation(); AGRANDI = agr ? null : cle; OUVERT = null; rendre(); } }, agr ? "✕ Fermer" : "⤢"));
+  let tete = carte.querySelector(".tete");
+  if (!tete) { const h2 = carte.querySelector("h2"); tete = h("div", { class: "tete" }); h2.replaceWith(tete); tete.append(h2); }
+  tete.append(b);
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape" && AGRANDI && !OUVERT) { AGRANDI = null; rendre(); } });
+
 // Valeurs affichées d'une colonne : listes réduites à leurs valeurs uniques
 const valeursCol = (c, l) => { const v = c.v(l); return Array.isArray(v) ? uniques(v.filter(x => x !== "" && x != null)) : v; };
 const texteCol = (c, l) => { const v = valeursCol(c, l); return Array.isArray(v) ? v.join(", ") : c.f ? c.f(v) : texte(v); };
@@ -742,9 +860,9 @@ window.addEventListener("resize", placerPanneau);
 function bandeauHaut() {
   const actifs = tousFiltres().some(f => choix(f.cle).size);
   const surColonne = new Set(MODULE.colonnes.map(c => c.cle).filter(Boolean));
-  const fh = MODULE.filtreHaut && MODULE.filtres.find(f => f.cle === MODULE.filtreHaut);
-  const autres = MODULE.filtres.filter(f => f !== fh && !f.masque && !UTILISES.has(f.cle) && !surColonne.has(f.cle));
-  return h("div", { class: "large haut" }, fh ? boutonFiltre(fh) : null, autres.map(f => boutonFiltre(f)),
+  const fh = [].concat(MODULE.filtreHaut || []).filter(c => !(c === "permanent" && ABSENTES.has("permanent"))).map(c => MODULE.filtres.find(f => f.cle === c)).filter(Boolean);
+  const autres = MODULE.filtres.filter(f => !fh.includes(f) && !f.masque && !UTILISES.has(f.cle) && !surColonne.has(f.cle));
+  return h("div", { class: "large haut" }, fh.map(f => boutonFiltre(f)), autres.map(f => boutonFiltre(f)),
     h("button", { class: "info", onclick: e => { e.stopPropagation(); popupCategories(); } }, "Catégories et types d'action"),
     h("button", { class: "info", onclick: e => { e.stopPropagation(); popupMethode(); } }, "Méthode de calcul"),
     h("span", { class: "espace" }),
@@ -764,7 +882,18 @@ function rendre() {
   try {
     const cartes = MODULE.vue(lignes, TOUTES);            // les graphiques déclarent leurs filtres (UTILISES)
     const tab = tableau(lignes);
+    const tf = tuilesFinanceur(), tu = cartes[0].querySelector(".tuiles");
+    if (tf && tu) { tu.replaceChildren(...tf); cartes[0].querySelector("h2").textContent = `Chiffres clés — ${[...choix("financeur")][0]}`; }
+    boutonsCarte(cartes[0], "kpi");
+    cartes.forEach(c => c.querySelectorAll && c.querySelectorAll(".grille-graph > .carte").forEach(k => boutonsCarte(k, k.style.gridArea.split(" ")[0])));
     app.replaceChildren(bandeauHaut(), ...cartes, tab);
+    document.querySelectorAll(".fond-agrandi").forEach(x => x.remove());
+    const ag = AGRANDI && app.querySelector(`.carte[data-cle="${AGRANDI}"]`);
+    if (ag) {                                               // carte agrandie : déplacée dans une fenêtre
+      const place = h("div", { class: "carte place-agrandie" }, h("p", { class: "vide" }, "Graphique agrandi"));
+      ag.replaceWith(place); ag.classList.add("carte-agrandie");
+      document.body.append(h("div", { class: "fond-agrandi", onclick: e => { if (e.target.classList.contains("fond-agrandi")) { AGRANDI = null; rendre(); } } }, ag));
+    } else AGRANDI = null;
     placerPanneau();
     const c = app.querySelector(".panneau .cherche"); if (c) c.focus();
   }
