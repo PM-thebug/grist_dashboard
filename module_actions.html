@@ -141,7 +141,7 @@ select.limite { font: inherit; font-size: 13px; padding: 4px 6px; border: 1px so
 .groupes-kpi { display: flex; flex-wrap: wrap; gap: 12px 16px; }
 .groupe-kpi { flex: 1 1 240px; min-width: 0; border-top: 3px solid var(--bleuf); padding-top: 6px; }
 .groupe-kpi h3 { margin: 0 0 6px; font-size: 12.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--bleuf); }
-.groupe-kpi .tuiles { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.groupe-kpi .tuiles { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); grid-auto-flow: row; }
 .dc-detail { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 8px; font-size: 13.5px; }
 .dc-part { display: inline-flex; align-items: center; gap: 6px; } .dc-part i { width: 12px; height: 12px; border: 1px solid transparent; }
 .dc-part small { color: var(--doux); } .dc-part.total { font-weight: 700; } .dc-part.total i { display: none; }
@@ -208,7 +208,7 @@ tbody tr:nth-child(odd) { background: #f3f4f7; }
 // ============================================================================
 // PARAMÈTRES COMMUNS (identiques dans les trois modules)
 // ============================================================================
-const VERSION = "11 déc. 2026 · v3.2";
+const VERSION = "11 déc. 2026 · v3.5";
 const P = {
   // Colonnes de la table des actions (libellé Grist ; le widget ignore casse, accents et ponctuation)
   colonnes: { action: "ACTION", categorie: "CATEGORIE D'ACTION", type: "TYPE D'ACTION", institut: "INSTITUT",
@@ -487,7 +487,7 @@ function passe(l, sauf) {
 }
 // Lignes d'un graphique filtrant sur « cle » : tous les filtres sauf le sien, pour que ses barres
 // restent visibles et qu'on puisse en choisir plusieurs (les barres non choisies sont estompées)
-const L = cle => TOUTES.filter(l => passe(l, cle));
+const L = cle => TOUTES.filter(l => l.m > 0 && passe(l, cle));   // graphiques : montants > 0 seulement
 const basculer = (cle, v) => { const s = choix(cle); s.has(v) ? s.delete(v) : s.add(v); TAB.page = 1; rendre(); };
 // Classement : agrège valeur(l) par clé ; plusieurs clés = parts égales (comme le script R)
 function classement(lignes, cles, valeur, { top = P.top, segments } = {}) {
@@ -632,22 +632,39 @@ function premierPays(ls, poids = l => l.m) {
   const best = Object.entries(g).sort((x, y) => y[1] - x[1])[0];
   return best ? { lib: best[0], v: best[1], tot } : null;
 }
-const tuilePays = p1 => tuile("1er pays de collaboration", p1 ? p1.lib : "—", p1 ? `${fmtCourt(p1.v)} sur ${fmtCourt(p1.tot)} (${fmtPart(p1.tot ? p1.v / p1.tot : 0)})` : null);
+const tuilePays = p1 => { const t = tuile("1er pays de collaboration", p1 ? p1.lib : "—", p1 ? `${fmtCourt(p1.v)} sur ${fmtCourt(p1.tot)} (${fmtPart(p1.tot ? p1.v / p1.tot : 0)})` : null);
+  t.dataset.kpi = "pays"; return t; };   // placée dans le groupe « Pays » quand le module en a un (MODULE.paysDansGroupe)
+// Groupe « Pays » : pays concernés et 1er pays de collaboration
+function groupePays(ls, poids, AT) {
+  const nb = ls2 => new Set(ls2.flatMap(l => l.a.pays)).size;
+  return groupeKpi("Pays", [tuile("Pays concernés", fmtN(nb(ls)), pt(nb(ls), nb(AT), fmtN, "pays")), tuilePays(premierPays(ls, poids))]);
+}
+// Totaux de référence : budget international, financements des 10 instituts, budget DEI
+function totaux(AT) {
+  let budget = 0, inst = 0, dei = 0;
+  for (const l of AT) { budget += l.m; for (const [k, v] of Object.entries(l.a.partFin)) if (k === "DEI") dei += v; else inst += v; }
+  return { budget, inst, dei };
+}
 function groupeKpi(titre, tuiles) {
   tuiles = tuiles.filter(Boolean);
-  return tuiles.length ? h("div", { class: "groupe-kpi", style: { flexGrow: tuiles.length } }, h("h3", {}, titre), h("div", { class: "tuiles" }, tuiles)) : null;
+  return tuiles.length ? h("div", { class: "groupe-kpi", style: { flex: `${tuiles.length} 1 ${tuiles.length * 165}px` } }, h("h3", {}, titre), h("div", { class: "tuiles" }, tuiles)) : null;
 }
 function chiffresCles(groupeModule) {
   const AT = actionsToutes(), AF = AT.filter(l => passe(l)), fin = l => l.m > 0, som = ls => ls.reduce((s, l) => s + l.m, 0);
-  const n = AF.length, nf = AF.filter(fin).length, nfT = AT.filter(fin).length, m = som(AF), mT = som(AT);
-  const ex = MODULE.kpiAction, nex = ex && AF.filter(l => ex.test(l.a)).length;
+  const n = AF.length, nf = AF.filter(fin).length, nfT = AT.filter(fin).length, m = som(AF), mT = som(AT), T = totaux(AT), S = totaux(AF);
+  const ex = MODULE.kpiAction, nex = ex && AF.filter(l => ex.test(l.a)).length, nexT = ex && AT.filter(l => ex.test(l.a)).length;
+  // Référence : actions en cours -> toutes les actions en cours ; actions avec financement (ou avec pays…) ->
+  // toutes les actions avec financement (avec pays…) ; sans filtre, elles se rapportent aux actions en cours.
+  const filtre = n < AT.length;
   return h("div", { class: "groupes-kpi" },
-    groupeKpi("Actions", [tuile("Actions en cours", fmtN(n), pt(n, AT.length)), tuile("Actions avec financement", fmtN(nf), pt(nf, nfT)),
-      ex ? tuile(ex.lib, fmtN(nex), pt(nex, AT.filter(l => ex.test(l.a)).length)) : null]),
-    groupeKpi("Montants", [tuile("Montant total 2026", fmtCourt(m), ptM(m, mT)),
-      tuile("Montant moyen par action financée", fmtCourt(nf ? m / nf : 0), `moyenne sur l'ensemble : ${fmtCourt(nfT ? mT / nfT : 0)}`),
-      tuilePays(premierPays(AF))]),
-    groupeModule);
+    groupeKpi("Actions", [tuile("Actions en cours", fmtN(n), pt(n, AT.length, fmtN, "actions en cours")),
+      tuile("Actions avec financement", fmtN(nf), filtre ? pt(nf, nfT, fmtN, "actions avec financement") : pt(nf, AT.length, fmtN, "actions en cours")),
+      ex ? tuile(ex.lib, fmtN(nex), filtre ? pt(nex, nexT, fmtN, ex.ref) : pt(nex, AT.length, fmtN, "actions en cours")) : null]),
+    groupeKpi("Montants", [tuile("Montant total (Institut + DEI)", fmtCourt(m), ptM(m, T.budget, "de budget international")),
+      tuile("Montant financé par les instituts", fmtCourt(S.inst), ptM(S.inst, T.inst, "financés par les 10 instituts")),
+      tuile("Financement DEI", fmtCourt(S.dei), ptM(S.dei, T.dei, "de budget DEI")),
+      tuile("Montant moyen par action financée", fmtCourt(nf ? m / nf : 0), `moyenne sur l'ensemble : ${fmtCourt(nfT ? mT / nfT : 0)}`)]),
+    groupePays(AF, l => l.m, AT), groupeModule);
 }
 // Chiffres clés quand UN financeur est choisi dans la liste du haut (comme les présentations par financeur).
 // Calculés action par action sur les actions qui passent tous les filtres sauf « Financeur », pour
@@ -656,24 +673,27 @@ function tuilesFinanceur(groupeModule) {
   const sel = choix("financeur"); if (sel.size !== 1) return null;
   const x = [...sel][0], AT = actionsToutes(), base = AT.filter(l => passe(l, "financeur"));
   const budget = AT.reduce((s, l) => s + l.m, 0), deiTout = AT.reduce((s, l) => s + (l.a.partFin.DEI || 0), 0);
+  const nfT = AT.filter(l => l.m > 0).length;
+  // Total Institut + DEI de tous les instituts : crédits des instituts + DEI des actions portées par un institut
+  const instTout = AT.reduce((s, l) => s + Object.entries(l.a.partFin).reduce((t, [k, v]) => t + (k !== "DEI" ? v : 0), 0), 0);   // financements des 10 instituts
   const pc = (v, t) => t ? fmtPart(v / t) : "–";
   if (x === "DEI") { const fd = base.filter(l => "DEI" in l.a.partFin), md = fd.reduce((s, l) => s + l.a.partFin.DEI, 0);
     return h("div", { class: "groupes-kpi" },
-      groupeKpi("Actions", [tuile("Actions financées par la DEI", fmtN(fd.length), pt(fd.length, AT.length, fmtN, "actions en cours"))]),
-      groupeKpi("Montants", [tuile("Montant financé par la DEI", fmtCourt(md), ptM(md, budget, "de budget international")),
-        tuilePays(premierPays(fd, l => l.a.partFin.DEI || 0))]), groupeModule); }
+      groupeKpi("Actions", [tuile("Actions financées par la DEI", fmtN(fd.length), pt(fd.length, nfT, fmtN, "actions avec financement"))]),
+      groupeKpi("Montants", [tuile("Montant financé par la DEI", fmtCourt(md), ptM(md, deiTout, "de budget DEI"))]),
+      groupePays(fd, l => l.a.partFin.DEI || 0, AT), groupeModule); }
   const porte = l => l.a.instituts.includes(x), finance = l => (l.a.partFin[x] || 0) > 0 || x in l.a.partFin;
   const propre = base.reduce((s, l) => s + (l.a.partFin[x] || 0), 0);
   const dei = base.reduce((s, l) => s + (porte(l) ? (l.a.partFin.DEI || 0) / l.a.instituts.length : 0), 0);
   const nEc = base.filter(l => porte(l) || finance(l)).length, nFi = base.filter(finance).length;
   return h("div", { class: "groupes-kpi" },
-    groupeKpi("Actions", [tuile("Actions en cours", fmtN(nEc), pt(nEc, AT.length, fmtN, "actions en cours au CNRS")),
-      tuile("Actions financées par l'institut", fmtN(nFi), pt(nFi, nEc, fmtN, "actions en cours de l'institut"))]),
-    groupeKpi("Montants", [tuile("Montant financé par l'institut", fmtCourt(propre), ptM(propre, budget, "de budget international")),
-      tuile(`Financement DEI à destination des unités de ${x}`, fmtCourt(dei), ptM(dei, deiTout, "de financement DEI")),
-      tuile("Montant total (Institut + DEI)", fmtCourt(propre + dei), `dont ${fmtCourt(dei)} attribués par la DEI (${pc(dei, propre + dei)})`),
-      tuilePays(premierPays(base.filter(finance), l => l.a.partFin[x] || 0))]),
-    groupeModule);
+    groupeKpi("Actions", [tuile("Actions en cours", fmtN(nEc), pt(nEc, AT.length, fmtN, "actions en cours")),
+      tuile("Actions financées par l'institut", fmtN(nFi), pt(nFi, nfT, fmtN, "actions avec financement"))]),
+    groupeKpi("Montants", [tuile("Montant total (Institut + DEI)", fmtCourt(propre + dei), [ptM(propre + dei, budget, "de budget international"), h("br"),
+        `dont ${fmtCourt(dei)} attribués par la DEI (${pc(dei, propre + dei)})`]),
+      tuile("Montant financé par l'institut", fmtCourt(propre), ptM(propre, instTout, "financés par les 10 instituts")),
+      tuile(`Financement DEI à destination des unités de ${x}`, fmtCourt(dei), ptM(dei, deiTout, "de budget DEI"))]),
+    groupePays(base.filter(finance), l => l.a.partFin[x] || 0, AT), groupeModule);
 }
 // Actions portées par l'institut choisi comme financeur : montant entier de ses actions (co-portées
 // comprises), découpé par financeur — crédits de l'institut, DEI, autres instituts — avec le total.
@@ -1006,6 +1026,10 @@ function rendre() {
     const gm = propres.length ? groupeKpi(MODULE.titreKpi || "Détail", propres) : null;
     const tf = tuilesFinanceur(gm), kp = tf || chiffresCles(gm);
     if (tu) tu.replaceWith(kp); else cartes[0].append(kp);
+    if (MODULE.paysDansGroupe && gm) {                    // 1er pays à côté de « Pays concernés »
+      const tp = kp.querySelector('[data-kpi="pays"]'), t = gm.querySelector(".tuiles");
+      if (tp && t) { t.insertBefore(tp, t.children[1] || null); kp.querySelectorAll(".groupe-kpi").forEach(g => { const k = g.querySelectorAll(".tuile").length; g.style.flex = `${k} 1 ${k * 165}px`; }); }
+    }
     if (tf) cartes[0].querySelector("h2").textContent = `Chiffres clés — ${[...choix("financeur")][0]}`;
     const dc = decompositionFinanceur(); if (dc) cartes[0].append(dc);
     boutonsCarte(cartes[0], "kpi");
