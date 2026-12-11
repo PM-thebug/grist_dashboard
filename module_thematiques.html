@@ -138,6 +138,13 @@ body.redim { cursor: col-resize; user-select: none; }
 .limites { display: inline-flex; gap: 4px; align-items: center; font-size: 13px; }
 select.limite { font: inherit; font-size: 13px; padding: 4px 6px; border: 1px solid var(--ligne); border-radius: 6px; background: #fff; color: var(--texte); }
 .seuil input { width: 70px; font: inherit; font-size: 13px; padding: 3px 5px; border: 1px solid var(--ligne); border-radius: 6px; }
+.groupes-kpi { display: flex; flex-wrap: wrap; gap: 12px 16px; }
+.groupe-kpi { flex: 1 1 240px; min-width: 0; border-top: 3px solid var(--bleuf); padding-top: 6px; }
+.groupe-kpi h3 { margin: 0 0 6px; font-size: 12.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--bleuf); }
+.groupe-kpi .tuiles { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.dc-detail { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 8px; font-size: 13.5px; }
+.dc-part { display: inline-flex; align-items: center; gap: 6px; } .dc-part i { width: 12px; height: 12px; border: 1px solid transparent; }
+.dc-part small { color: var(--doux); } .dc-part.total { font-weight: 700; } .dc-part.total i { display: none; }
 .etat { padding: 8px 16px 0; color: var(--doux); font-size: 12.5px; }
 main { padding: 12px 16px 32px; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr)); }
 .carte { background: var(--carte); border: 1px solid var(--ligne); border-radius: 10px; padding: 14px 16px; min-width: 0; }
@@ -201,7 +208,7 @@ tbody tr:nth-child(odd) { background: #f3f4f7; }
 // ============================================================================
 // PARAMÈTRES COMMUNS (identiques dans les trois modules)
 // ============================================================================
-const VERSION = "11 déc. 2026 · v3.1";
+const VERSION = "11 déc. 2026 · v3.2";
 const P = {
   // Colonnes de la table des actions (libellé Grist ; le widget ignore casse, accents et ponctuation)
   colonnes: { action: "ACTION", categorie: "CATEGORIE D'ACTION", type: "TYPE D'ACTION", institut: "INSTITUT",
@@ -612,66 +619,82 @@ function bascule(el, options, actuel, choisir) {
   const o = el.querySelector(".barre-outils"); if (o) o.append(b); else el.prepend(h("div", { class: "barre-outils" }, b));
   return el;
 }
-// Chiffres clés quand UN financeur est choisi dans la liste du haut (comme les présentations par financeur).
-// Calculés sur les lignes qui passent tous les filtres sauf « Financeur », pour retrouver aussi les actions
-// portées par l'institut et financées par la DEI. r = part de l'action portée par la ligne (pays, partenaire…).
-function tuilesFinanceur() {
-  const sel = choix("financeur"); if (sel.size !== 1) return null;
-  const x = [...sel][0], base = TOUTES.filter(l => passe(l, "financeur"));
-  const part = l => (l.a.montant ? l.m / l.a.montant : 0);
-  const somme = f => base.reduce((s, l) => s + f(l), 0);
-  const actions = f => new Set(base.filter(f).map(l => l.a)).size;
-  const budget = TOUTES.reduce((s, l) => s + l.m, 0), nTout = new Set(TOUTES.map(l => l.a)).size;
-  const deiTout = TOUTES.reduce((s, l) => s + (l.a.partFin.DEI || 0) * part(l), 0);
-  const pc = (v, t) => t ? fmtPart(v / t) : "–";
-  if (x === "DEI") { const nd = actions(l => "DEI" in l.a.partFin), md = somme(l => (l.a.partFin.DEI || 0) * part(l));
-    return [tuile("Actions financées par la DEI", fmtN(nd), pt(nd, nTout, fmtN, "actions en cours")),
-      tuile("Montant financé par la DEI", fmtCourt(md), ptM(md, budget, "de budget international"))]; }
-  const porte = l => l.a.instituts.includes(x), finance = l => x in l.a.partFin;
-  const propre = somme(l => (l.a.partFin[x] || 0) * part(l));
-  const dei = somme(l => porte(l) ? (l.a.partFin.DEI || 0) * part(l) / l.a.instituts.length : 0);
-  const nEc = actions(l => porte(l) || finance(l)), nFi = actions(finance);
-  return [tuile("Nombre d'actions total en cours", fmtN(nEc), pt(nEc, nTout, fmtN, "actions en cours au CNRS")),
-    tuile("Nombre d'actions financées par l'institut", fmtN(nFi), pt(nFi, nEc, fmtN, "actions en cours de l'institut")),
-    tuile("Montant financé par l'institut", fmtCourt(propre), ptM(propre, budget, "de budget international")),
-    tuile(`Financement DEI à destination des unités de ${x}`, fmtCourt(dei), ptM(dei, deiTout, "de financement DEI")),
-    tuile("Montant total (Institut + DEI)", fmtCourt(propre + dei), `dont ${fmtCourt(dei)} attribués par la DEI (${pc(dei, propre + dei)})`)];
+// ---- Chiffres clés, en groupes : Actions | Montants | groupe propre au module (pays, partenaires…)
+// Les chiffres d'actions et de montants sont calculés action par action (une ligne par action), avec
+// les mêmes filtres que la page : ils sont donc identiques d'un module à l'autre.
+const ligneAction = a => ({ a, m: a.montant, pays: a.pays, partenaire: a.partenaires, ville: a.villes, porteur: a.porteurs,
+  catPerso: a.catPersonnel, permanent: a.permanent, sexe: a.sexe, classee: !!a.subfield });
+const actionsToutes = () => D.lignesActions || (D.lignesActions = D.actions.map(ligneAction));
+// 1er pays : montant (poids) de chaque action partagé entre ses pays ; part = sur le montant total des actions
+function premierPays(ls, poids = l => l.m) {
+  const g = {}; let tot = 0;
+  for (const l of ls) { const w = poids(l); tot += w; const p = l.a.pays; if (!p.length) continue; for (const x of p) g[x] = (g[x] || 0) + w / p.length; }
+  const best = Object.entries(g).sort((x, y) => y[1] - x[1])[0];
+  return best ? { lib: best[0], v: best[1], tot } : null;
 }
-// « D'où viennent les montants » (un institut choisi comme financeur) : trois barres à la même échelle
-// qui montrent comment se composent le montant total (Institut + DEI), le montant financé par
-// l'institut et le montant des actions qu'il porte.
+const tuilePays = p1 => tuile("1er pays de collaboration", p1 ? p1.lib : "—", p1 ? `${fmtCourt(p1.v)} sur ${fmtCourt(p1.tot)} (${fmtPart(p1.tot ? p1.v / p1.tot : 0)})` : null);
+function groupeKpi(titre, tuiles) {
+  tuiles = tuiles.filter(Boolean);
+  return tuiles.length ? h("div", { class: "groupe-kpi", style: { flexGrow: tuiles.length } }, h("h3", {}, titre), h("div", { class: "tuiles" }, tuiles)) : null;
+}
+function chiffresCles(groupeModule) {
+  const AT = actionsToutes(), AF = AT.filter(l => passe(l)), fin = l => l.m > 0, som = ls => ls.reduce((s, l) => s + l.m, 0);
+  const n = AF.length, nf = AF.filter(fin).length, nfT = AT.filter(fin).length, m = som(AF), mT = som(AT);
+  const ex = MODULE.kpiAction, nex = ex && AF.filter(l => ex.test(l.a)).length;
+  return h("div", { class: "groupes-kpi" },
+    groupeKpi("Actions", [tuile("Actions en cours", fmtN(n), pt(n, AT.length)), tuile("Actions avec financement", fmtN(nf), pt(nf, nfT)),
+      ex ? tuile(ex.lib, fmtN(nex), pt(nex, AT.filter(l => ex.test(l.a)).length)) : null]),
+    groupeKpi("Montants", [tuile("Montant total 2026", fmtCourt(m), ptM(m, mT)),
+      tuile("Montant moyen par action financée", fmtCourt(nf ? m / nf : 0), `moyenne sur l'ensemble : ${fmtCourt(nfT ? mT / nfT : 0)}`),
+      tuilePays(premierPays(AF))]),
+    groupeModule);
+}
+// Chiffres clés quand UN financeur est choisi dans la liste du haut (comme les présentations par financeur).
+// Calculés action par action sur les actions qui passent tous les filtres sauf « Financeur », pour
+// retrouver aussi les actions portées par l'institut et financées par la DEI.
+function tuilesFinanceur(groupeModule) {
+  const sel = choix("financeur"); if (sel.size !== 1) return null;
+  const x = [...sel][0], AT = actionsToutes(), base = AT.filter(l => passe(l, "financeur"));
+  const budget = AT.reduce((s, l) => s + l.m, 0), deiTout = AT.reduce((s, l) => s + (l.a.partFin.DEI || 0), 0);
+  const pc = (v, t) => t ? fmtPart(v / t) : "–";
+  if (x === "DEI") { const fd = base.filter(l => "DEI" in l.a.partFin), md = fd.reduce((s, l) => s + l.a.partFin.DEI, 0);
+    return h("div", { class: "groupes-kpi" },
+      groupeKpi("Actions", [tuile("Actions financées par la DEI", fmtN(fd.length), pt(fd.length, AT.length, fmtN, "actions en cours"))]),
+      groupeKpi("Montants", [tuile("Montant financé par la DEI", fmtCourt(md), ptM(md, budget, "de budget international")),
+        tuilePays(premierPays(fd, l => l.a.partFin.DEI || 0))]), groupeModule); }
+  const porte = l => l.a.instituts.includes(x), finance = l => (l.a.partFin[x] || 0) > 0 || x in l.a.partFin;
+  const propre = base.reduce((s, l) => s + (l.a.partFin[x] || 0), 0);
+  const dei = base.reduce((s, l) => s + (porte(l) ? (l.a.partFin.DEI || 0) / l.a.instituts.length : 0), 0);
+  const nEc = base.filter(l => porte(l) || finance(l)).length, nFi = base.filter(finance).length;
+  return h("div", { class: "groupes-kpi" },
+    groupeKpi("Actions", [tuile("Actions en cours", fmtN(nEc), pt(nEc, AT.length, fmtN, "actions en cours au CNRS")),
+      tuile("Actions financées par l'institut", fmtN(nFi), pt(nFi, nEc, fmtN, "actions en cours de l'institut"))]),
+    groupeKpi("Montants", [tuile("Montant financé par l'institut", fmtCourt(propre), ptM(propre, budget, "de budget international")),
+      tuile(`Financement DEI à destination des unités de ${x}`, fmtCourt(dei), ptM(dei, deiTout, "de financement DEI")),
+      tuile("Montant total (Institut + DEI)", fmtCourt(propre + dei), `dont ${fmtCourt(dei)} attribués par la DEI (${pc(dei, propre + dei)})`),
+      tuilePays(premierPays(base.filter(finance), l => l.a.partFin[x] || 0))]),
+    groupeModule);
+}
+// Actions portées par l'institut choisi comme financeur : montant entier de ses actions (co-portées
+// comprises), découpé par financeur — crédits de l'institut, DEI, autres instituts — avec le total.
 function decompositionFinanceur() {
   const sel = choix("financeur"); if (sel.size !== 1) return null;
   const x = [...sel][0]; if (x === "DEI") return null;
-  const base = TOUTES.filter(l => passe(l, "financeur"));
-  // a, b : crédits de l'institut sur ses actions / sur celles d'autres instituts
-  // dU : DEI à destination de ses unités (part DEI partagée entre les instituts porteurs, comme les présentations)
-  // dP, o : DEI et autres instituts sur les actions qu'il porte, montant entier (actions co-portées comprises)
-  let a = 0, b = 0, dU = 0, dP = 0, o = 0;
-  for (const l of base) {
-    const r = l.a.montant ? l.m / l.a.montant : 0, pf = l.a.partFin, own = (pf[x] || 0) * r;
-    if (l.a.instituts.includes(x)) { a += own; dU += (pf.DEI || 0) * r / l.a.instituts.length; dP += (pf.DEI || 0) * r;
-      for (const [s, v] of Object.entries(pf)) if (s !== x && s !== "DEI") o += v * r; }
-    else b += own;
-  }
-  const propre = a + b, total = propre + dU, portees = a + dP + o, max = Math.max(total, portees, 1);
-  const seg = (v, c, t) => v > 0 ? h("div", { class: "seg" + (CLAIRES.has(c) ? " clair" : ""), title: `${t} : ${fmtCourt(v)}`,
-    style: { width: (v / max * 100) + "%", background: c } }, v / max > .055 ? fmtCourt(v) : "") : null;
-  const ligne = (titre, v, segs, aide) => h("div", { class: "dc-ligne" },
-    h("div", { class: "dc-lib" }, h("b", {}, titre), h("span", { class: "dc-val" }, fmtCourt(v)), h("small", {}, aide)),
-    h("div", { class: "dc-piste" }, segs));
+  const base = actionsToutes().filter(l => passe(l, "financeur") && l.a.instituts.includes(x));
+  let a = 0, d = 0, o = 0;
+  for (const l of base) for (const [s, v] of Object.entries(l.a.partFin)) { if (s === x) a += v; else if (s === "DEI") d += v; else o += v; }
+  const total = a + d + o; if (!total) return null;
+  const parts = [[`Crédits de ${x}`, a, C.bleuf], ["Financement DEI", d, C.jaune], ["Financement d'autres instituts", o, C.grisf]];
   return h("div", { class: "decomp" },
-    h("h3", {}, `D'où viennent les montants de ${x} ?`),
-    ligne("Montant total (Institut + DEI)", total, [seg(a, C.bleuf, "Crédits de l'institut sur ses actions"), seg(b, C.bleuc, "Crédits de l'institut sur des actions d'autres instituts"), seg(dU, C.jaune, "DEI à destination de ses unités")],
-      "ce que l'institut finance + ce que la DEI verse à ses unités"),
-    ligne("Montant financé par l'institut", propre, [seg(a, C.bleuf, "Sur les actions qu'il porte"), seg(b, C.bleuc, "Sur des actions portées par d'autres instituts")],
-      "ses crédits, y compris sur des actions d'autres instituts"),
-    ligne("Actions portées par l'institut", portees, [seg(a, C.bleuf, "Crédits de l'institut"), seg(dP, C.jaune, "Financement DEI"), seg(o, C.grisf, "Financement d'autres instituts")],
-      "montant entier des actions dont il est porteur (co-portées comprises), tous financeurs"),
-    h("div", { class: "legende" }, pastille(C.bleuf, `Crédits de ${x} sur ses actions`), pastille(C.bleuc, "Crédits sur des actions d'autres instituts"),
-      pastille(C.jaune, "Financement DEI"), pastille(C.grisf, "Financement d'autres instituts sur ses actions")),
-    h("p", { class: "note" }, "Montants estimés d'après la colonne SOURCE FINANCEMENT (montant partagé à parts égales entre les financeurs cités). " +
-      "Les présentations PowerPoint, calculées sur la table des financements (montants exacts par financeur), peuvent donc différer de quelques k€."));
+    h("h3", {}, `Actions portées par ${x} : ${fmtCourt(total)}, ${fmtN(base.length)} actions`),
+    h("div", { class: "dc-piste" }, parts.map(([t, v, c]) => v > 0 ? h("div", { class: "seg" + (CLAIRES.has(c) ? " clair" : ""), title: `${t} : ${fmtCourt(v)}`,
+      style: { width: (v / total * 100) + "%", background: c } }, v / total > .07 ? fmtCourt(v) : "") : null)),
+    h("div", { class: "dc-detail" },
+      parts.map(([t, v, c]) => h("div", { class: "dc-part" }, h("i", { style: { background: c, borderColor: CLAIRES.has(c) ? C.bleuf : "transparent" } }),
+        h("span", {}, t), h("b", {}, fmtCourt(v)), h("small", {}, fmtPart(v / total)))),
+      h("div", { class: "dc-part total" }, h("i", {}), h("span", {}, "Total des actions portées"), h("b", {}, fmtCourt(total)), h("small", {}, "100 %"))),
+    h("p", { class: "note" }, "Montant entier des actions dont l'institut est porteur (actions co-portées comprises), réparti entre financeurs d'après la colonne SOURCE FINANCEMENT " +
+      "(partage à parts égales entre les financeurs cités). Les présentations PowerPoint, calculées sur la table des financements, peuvent différer de quelques k€."));
 }
 // Graphique en anneau : une part par valeur ; clic sur une part ou sur la légende = filtre (choix multiple)
 function anneau(r, { filtre, fmt = fmtCourt, couleur = (l, i) => PALETTE[i % PALETTE.length] } = {}) {
@@ -979,8 +1002,11 @@ function rendre() {
   try {
     const cartes = MODULE.vue(lignes, TOUTES);            // les graphiques déclarent leurs filtres (UTILISES)
     const tab = tableau(lignes);
-    const tf = tuilesFinanceur(), tu = cartes[0].querySelector(".tuiles");
-    if (tf && tu) { tu.replaceChildren(...tf); cartes[0].querySelector("h2").textContent = `Chiffres clés — ${[...choix("financeur")][0]}`; }
+    const tu = cartes[0].querySelector(".tuiles"), propres = tu ? [...tu.children] : [];
+    const gm = propres.length ? groupeKpi(MODULE.titreKpi || "Détail", propres) : null;
+    const tf = tuilesFinanceur(gm), kp = tf || chiffresCles(gm);
+    if (tu) tu.replaceWith(kp); else cartes[0].append(kp);
+    if (tf) cartes[0].querySelector("h2").textContent = `Chiffres clés — ${[...choix("financeur")][0]}`;
     const dc = decompositionFinanceur(); if (dc) cartes[0].append(dc);
     boutonsCarte(cartes[0], "kpi");
     cartes.forEach(c => c.querySelectorAll && c.querySelectorAll(".grille-graph > .carte").forEach(k => boutonsCarte(k, k.style.gridArea.split(" ")[0])));
@@ -1029,6 +1055,7 @@ async function demarrer(force) {
 // du topic principal). Les graphiques portent sur les actions classées (subfield renseigné).
 let NIVEAU_THEM = "field";        // graphique de gauche : field ou subfield
 const MODULE = {
+  titreKpi: "Thématiques", kpiAction: { lib: "Actions classées (thématique)", test: a => !!a.subfield },
   fichierCsv: "actions_par_thematique.csv",
   titreTableau: "Table des actions par thématique",
   filtreHaut: "financeur",
@@ -1053,9 +1080,7 @@ const MODULE = {
     const sub = r => r.filter(l => l.classee), large = el => { el.classList.add("large"); return el; };
     return [
       large(carte("Chiffres clés", null,
-        h("div", { class: "tuiles" }, tuile("Actions en cours", fmtN(lignes.length), pt(lignes.length, TOUTES.length)),
-          tuile("Actions classées", fmtN(cl.length), pt(cl.length, lignes.length, fmtN, "actions en cours")),
-          tuile("Montant des actions classées", fmtCourt(mc), ptM(mc, lignes.reduce((s, l) => s + l.m, 0), "de montant total")),
+        h("div", { class: "tuiles" }, tuile("Montant des actions classées", fmtCourt(mc), ptM(mc, lignes.reduce((s, l) => s + l.m, 0), "de montant total")),
           tuile("Subfields", fmtN(nSub), pt(nSub, new Set(clT.map(l => l.a.subfield)).size))))),
       grille(
         bascule(NIVEAU_THEM === "field"
