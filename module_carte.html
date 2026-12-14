@@ -213,7 +213,7 @@ tbody tr:nth-child(odd) { background: #f3f4f7; }
 // ============================================================================
 // PARAMÈTRES COMMUNS (identiques dans les trois modules)
 // ============================================================================
-const VERSION = "14 déc. 2026 · v4.3";
+const VERSION = "14 déc. 2026 · v4.5";
 const P = {
   // Colonnes de la table des actions (libellé Grist ; le widget ignore casse, accents et ponctuation)
   colonnes: { action: "ACTION", categorie: "CATEGORIE D'ACTION", type: "TYPE D'ACTION", institut: "INSTITUT",
@@ -1059,8 +1059,9 @@ function bandeauHaut() {
   const fh = [].concat(MODULE.filtreHaut || []).filter(c => !(c === "permanent" && ABSENTES.has("permanent"))).map(c => MODULE.filtres.find(f => f.cle === c)).filter(Boolean);
   const autres = MODULE.filtres.filter(f => !fh.includes(f) && !f.masque && !UTILISES.has(f.cle) && !surColonne.has(f.cle));
   return h("div", { class: "large haut" }, fh.map(f => boutonFiltre(f)), autres.map(f => boutonFiltre(f)),
-    h("button", { class: "info", onclick: e => { e.stopPropagation(); popupCategories(); } }, "Catégories et types d'action"),
-    h("button", { class: "info", onclick: e => { e.stopPropagation(); popupMethode(); } }, "Méthode de calcul"),
+    MODULE.boutonsHaut ? MODULE.boutonsHaut() : null,      // boutons propres au module (ex. carte : afficher les IRC)
+    MODULE.sansInfos ? null : h("button", { class: "info", onclick: e => { e.stopPropagation(); popupCategories(); } }, "Catégories et types d'action"),
+    MODULE.sansInfos ? null : h("button", { class: "info", onclick: e => { e.stopPropagation(); popupMethode(); } }, "Méthode de calcul"),
     h("span", { class: "espace" }),
     h("button", { class: actifs ? "reinit actif" : "reinit", disabled: !actifs || null, title: "Retirer tous les filtres (graphiques, financeur, colonnes du tableau)",
       onclick: () => { for (const k of Object.keys(F)) F[k].clear(); OUVERT = null; TAB.page = 1; rendre(); } }, "↺ Réinitialiser les filtres"),
@@ -1130,11 +1131,7 @@ async function demarrer(force) {
       document.getElementById("etat").textContent = "" +
         (r.manquantes.length ? ` ⚠ Colonnes absentes : ${r.manquantes.join(", ")}.` : "") +
         (r.colEnCours ? "" : ` ⚠ Colonne « ${P.colonneEnCours} » introuvable : toutes les lignes sont prises.`) +
-        (r.meta ? "" : " ⚠ Métadonnées Grist illisibles : les colonnes liées sont devinées.") + avisGarder +
-        (MODULE.garder ? ` — Diagnostic carte : table ${r.tA} · ${fmtN(r.n)} lignes lues · ${fmtN(r.actions.length)} actions en cours (${P.colonneEnCours} ${r.colEnCours ? "trouvée" : "absente"}) · ` +
-          `colonne ${P.colonnes.outilsEnCours} ${ABSENTES.has("outilsEnCours") ? "ABSENTE" : "trouvée"}, valeurs : ${uniques(r.actions.map(a => a.outilsBrut || "(vide)")).slice(0, 6).join(" / ")} · ` +
-          `${fmtN(retenues.length)} outils retenus · LAT/LON ${ABSENTES.has("lat") || ABSENTES.has("lon") ? "ABSENTES" : "trouvées"}, ` +
-          `${fmtN(retenues.filter(a => a.lats.some(x => isFinite(parseFloat(String(x).replace(",", "."))))).length)} outils avec coordonnées · ${VERSION}` : "");
+        (r.meta ? "" : " ⚠ Métadonnées Grist illisibles : les colonnes liées sont devinées.") + avisGarder ;
       rendre();
     } catch (e) { console.error(e); document.getElementById("app").replaceChildren(h("div", { class: "erreur large" }, e.message || String(e))); }
     finally { enCours = null; }
@@ -1154,6 +1151,7 @@ const STYLE_CARTE = "https://basemaps.cartocdn.com/gl/positron-gl-style/style.js
 const COUL_MULTI = "#C2255C";   // lieu avec des outils de plusieurs types
 const COUL_TYPES = { IRP: C.bleuf, IRL: C.violet, IRN: C.vert, IEA: C.orange, IRC: C.jaune };
 const couleurType = t => COUL_TYPES[norm(t).replace(/[^A-Z]/g, "").slice(0, 3)] || C.grisf;   // lieu avec des actions de plusieurs catégories
+const estIRC = l => norm(l.a.type).startsWith("IRC");
 let AVEC_IRC = false;   // les IRC sont retirés des points, sauf si le bouton « Afficher les IRC » est coché
 let CARTE = null, CARTE_EL = null, CARTE_PRETE = false, CARTE_ERREUR = null, CARTE_CHARGE = null, PROJECTION = "mercator", CARTE_CADRE = false, POPUP = null;
 function chargerMaplibre() {
@@ -1167,7 +1165,10 @@ function chargerMaplibre() {
 const nombre = x => { const v = parseFloat(String(x ?? "").replace(",", ".")); return isFinite(v) ? v : null; };
 const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 // Points : un par lieu (coordonnées arrondies), avec la liste des lignes du lieu
+let SEL = null, LIGNES_CARTE = [];   // action sélectionnée (clic) : tous ses partenaires sont mis en évidence
 function pointsCarte(lignes) {
+  LIGNES_CARTE = lignes;
+  if (SEL && !lignes.some(l => l.a === SEL)) SEL = null;   // action sortie de la sélection des filtres
   const g = new Map();
   for (const l of lignes) {
     if (l.lat == null || l.lon == null) continue;
@@ -1180,7 +1181,7 @@ function pointsCarte(lignes) {
     const m = p.lignes.reduce((s, l) => s + l.m, 0);
     return { type: "Feature", id: i, geometry: { type: "Point", coordinates: [p.lon, p.lat] },
       properties: { k: i, lieu: p.lieu, n, m, r: Math.min(26, 4 + 3 * Math.sqrt(n)), c: cats.size > 1 ? COUL_MULTI : couleurType([...cats][0]),
-        o: 0.88 } };
+        o: SEL ? (acts.has(SEL) ? 0.95 : 0.12) : 0.88, sw: SEL && acts.has(SEL) ? 2.5 : 1.2, sc: SEL && acts.has(SEL) ? "#1F2A33" : "#ffffff" } };
   }).sort((a, b) => b.properties.n - a.properties.n);
   return { geo: { type: "FeatureCollection", features: feats }, lieux: [...g.values()] };
 }
@@ -1188,9 +1189,38 @@ let POINTS = { geo: { type: "FeatureCollection", features: [] }, lieux: [] };
 function bulle(p) {
   const parAction = new Map(); for (const l of p.lignes) { if (!parAction.has(l.a)) parAction.set(l.a, []); parAction.get(l.a).push(l.partenaire); }
   const rows = [...parAction].sort((x, y) => String(x[0].action).localeCompare(String(y[0].action), "fr")).slice(0, 20).map(([a, ps]) =>
-    `<li><b>${esc(a.action)}</b> — ${esc(a.type)} · ${esc(a.instituts.join(", "))}<br><span>${esc(uniques(ps).join(", "))}</span></li>`).join("");
+    `<li><a href="#" class="voir-action" data-act="${esc(a.action)}" title="Afficher tous les partenaires de cette action"><b>${esc(a.action)}</b></a> — ${esc(a.type)} · ${esc(a.instituts.join(", "))}<br><span>${esc(uniques(ps).join(", "))}</span></li>`).join("");
   const reste = parAction.size > 20 ? `<p class="reste">… et ${parAction.size - 20} autres outils</p>` : "";
-  return `<div class="bulle-carte"><h4>${esc(p.lieu)}</h4><p>${parAction.size} outil${parAction.size > 1 ? "s" : ""} IR-x</p><ul>${rows}</ul>${reste}</div>`;
+  return `<div class="bulle-carte"><h4>${esc(p.lieu)}</h4><p>${parAction.size} outil${parAction.size > 1 ? "s" : ""} IR-x — cliquez sur une action pour voir tous ses partenaires</p><ul>${rows}</ul>${reste}</div>`;
+}
+function bulleAction(a) {
+  const ls = LIGNES_CARTE.filter(l => l.a === a), vus = new Set(), items = [];
+  for (const l of ls) { const k = l.partenaire + "|" + l.ville + "|" + l.pays; if (vus.has(k)) continue; vus.add(k);
+    items.push(`<li>${esc(l.partenaire || "—")}<br><span>${esc([l.ville, l.pays].filter(Boolean).join(", "))}${l.lat == null || l.lon == null ? " · non localisé" : ""}</span></li>`); }
+  const lieux = new Set(ls.filter(l => l.lat != null && l.lon != null).map(l => l.lat.toFixed(3) + "," + l.lon.toFixed(3))).size;
+  return `<div class="bulle-carte"><h4>${esc(a.action)}</h4><p>${esc(a.type)} · ${esc(a.instituts.join(", "))}<br>${vus.size} partenaire${vus.size > 1 ? "s" : ""} · ${lieux} lieu${lieux > 1 ? "x" : ""} sur la carte</p>` +
+    `<ul>${items.join("")}</ul><button class="filtrer-lieu fin-selection">✕ Revenir à tous les outils</button></div>`;
+}
+function ouvrirBulle(lngLat, html) {
+  if (POPUP) { const ancien = POPUP; POPUP = null; ancien.remove(); }
+  const pop = new maplibregl.Popup({ maxWidth: "380px" }).setLngLat(lngLat).setHTML(html).addTo(CARTE);
+  pop.getElement().addEventListener("click", e => {
+    const v = e.target.closest(".voir-action"); if (v) { e.preventDefault(); const a = LIGNES_CARTE.find(l => l.a.action === v.dataset.act)?.a; if (a) choisirAction(a, lngLat); }
+    if (e.target.closest(".fin-selection")) { pop.remove(); }
+  });
+  pop.on("close", () => { if (POPUP === pop) { POPUP = null; if (SEL) choisirAction(null); } });
+  POPUP = pop;
+}
+function choisirAction(a, lngLat) {
+  SEL = a; POINTS = pointsCarte(LIGNES_CARTE); majCarte();
+  if (!a) return;
+  const pts = LIGNES_CARTE.filter(l => l.a === a && l.lat != null && l.lon != null);
+  if (pts.length) {
+    const b = new maplibregl.LngLatBounds(); pts.forEach(l => b.extend([l.lon, l.lat]));
+    CARTE.fitBounds(b, { padding: 70, maxZoom: 5, duration: 600 });
+    if (!lngLat) lngLat = [pts[0].lon, pts[0].lat];
+  }
+  if (lngLat) ouvrirBulle(lngLat, bulleAction(a));
 }
 function controle(titre, texte, action) {
   return { onAdd() { const g = h("div", { class: "maplibregl-ctrl maplibregl-ctrl-group" },
@@ -1202,23 +1232,51 @@ function cadrer() {
   const b = new maplibregl.LngLatBounds(); f.forEach(x => b.extend(x.geometry.coordinates));
   CARTE.fitBounds(b, { padding: 40, maxZoom: 6, duration: 600 });
 }
+// Un seul monde : pas de copies répétées, le dézoom s'arrête quand le monde entier remplit la carte,
+// et le déplacement est bloqué aux bords du monde (sans maxBounds, qui plante avec cette version de MapLibre).
+const mercY = lat => Math.log(Math.tan(Math.PI / 4 + Math.max(-85.0511, Math.min(85.0511, lat)) * Math.PI / 360));   // -π…π
+const latY = y => (2 * Math.atan(Math.exp(y)) - Math.PI / 2) * 180 / Math.PI;
+let BORNAGE = false;
+function zoomMinMonde() {
+  const el = CARTE.getContainer(); if (!el.clientWidth || !el.clientHeight) return 0;
+  return Math.max(0, Math.log2(Math.max(el.clientWidth, el.clientHeight) / 512));
+}
+function limiterMonde() {
+  if (!CARTE || BORNAGE) return;
+  if (PROJECTION === "globe") { if (CARTE.getMinZoom() !== 0) CARTE.setMinZoom(0); return; }   // globe : vue complète libre
+  const zMin = zoomMinMonde(); if (!zMin) return;
+  if (Math.abs(CARTE.getMinZoom() - zMin) > 1e-6) CARTE.setMinZoom(zMin);
+  const el = CARTE.getContainer(), monde = 512 * Math.pow(2, CARTE.getZoom());          // taille du monde en pixels
+  const c = CARTE.getCenter();
+  const demiLon = el.clientWidth / 2 / monde * 360, demiY = el.clientHeight / 2 / monde * 2 * Math.PI;
+  const lon = Math.max(-180 + demiLon, Math.min(180 - demiLon, c.lng));
+  const y = Math.max(-Math.PI + demiY, Math.min(Math.PI - demiY, mercY(c.lat)));
+  const lat = latY(y);
+  if (Math.abs(lon - c.lng) > 1e-9 || Math.abs(lat - c.lat) > 1e-9) { BORNAGE = true; CARTE.setCenter([lon, lat]); BORNAGE = false; }
+}
 function creerCarte() {
-  CARTE = new maplibregl.Map({ container: CARTE_EL, style: STYLE_CARTE, center: [10, 25], zoom: 1, preserveDrawingBuffer: true, canvasContextAttributes: { preserveDrawingBuffer: true },
+  CARTE = new maplibregl.Map({ container: CARTE_EL, style: STYLE_CARTE, center: [10, 25], zoom: 1, renderWorldCopies: false, preserveDrawingBuffer: true, canvasContextAttributes: { preserveDrawingBuffer: true },
     attributionControl: { compact: true, customAttribution: "UAR RIATE, Direction Europe et international (DEI)" } });
   CARTE.addControl(new maplibregl.NavigationControl(), "top-right");
-  CARTE.addControl(controle("Globe / carte plane", "🌍", () => { PROJECTION = PROJECTION === "mercator" ? "globe" : "mercator"; try { CARTE.setProjection({ type: PROJECTION }); } catch (e) {} }), "top-right");
+  CARTE.addControl(controle("Globe / carte plane", "🌍", () => { PROJECTION = PROJECTION === "mercator" ? "globe" : "mercator"; try { CARTE.setProjection({ type: PROJECTION }); } catch (e) {} limiterMonde(); }), "top-right");
   CARTE.addControl(controle("Recentrer sur les points", "⌖", cadrer), "top-right");
+  CARTE.on("move", limiterMonde); CARTE.on("resize", limiterMonde);
   CARTE.on("load", () => {
+    limiterMonde();
     CARTE.addSource("lieux", { type: "geojson", data: POINTS.geo });
     CARTE.addLayer({ id: "lieux", type: "circle", source: "lieux", paint: { "circle-radius": ["get", "r"], "circle-color": ["get", "c"], "circle-opacity": ["get", "o"],
-      "circle-stroke-color": "#ffffff", "circle-stroke-width": 1.2, "circle-stroke-opacity": ["get", "o"] } });
+      "circle-stroke-color": ["get", "sc"], "circle-stroke-width": ["get", "sw"], "circle-stroke-opacity": ["get", "o"] } });
     CARTE.on("mouseenter", "lieux", () => CARTE.getCanvas().style.cursor = "pointer");
     CARTE.on("mouseleave", "lieux", () => CARTE.getCanvas().style.cursor = "");
     CARTE.on("click", "lieux", e => {
       const ft = e.features[0], p = POINTS.lieux[ft.properties.k];   // k = rang du lieu (les coordonnées des tuiles sont arrondies)
       if (!p) return;
-      if (POPUP) POPUP.remove();
-      POPUP = new maplibregl.Popup({ maxWidth: "380px" }).setLngLat([p.lon, p.lat]).setHTML(bulle(p)).addTo(CARTE);
+      const acts = [...new Set(p.lignes.map(l => l.a))];
+      if (acts.length === 1) choisirAction(acts[0], [p.lon, p.lat]);   // une seule action ici : on montre directement tous ses partenaires
+      else ouvrirBulle([p.lon, p.lat], bulle(p));
+    });
+    CARTE.on("click", e => {   // clic hors des points : retour à tous les outils
+      if (!CARTE.queryRenderedFeatures(e.point, { layers: ["lieux"] }).length && SEL) { if (POPUP) POPUP.remove(); else choisirAction(null); }
     });
     CARTE_PRETE = true; majCarte();
     if (!CARTE_CADRE) { CARTE_CADRE = true; cadrer(); }
@@ -1233,7 +1291,10 @@ const MODULE = {
   // La carte ne montre que les outils IR-x en cours (colonne OUTILS IR-X EN COURS = OUI) et pas le budget
   kpiTypes: ["IRL", "IRP", "IRN"],
   garder: a => a.outilsEnCours, garderSecours: a => norm(a.categorie).startsWith("OUTILS"), sansMontant: true, unite: "outils", libActions: "Outils IR-x en cours", refActions: "outils en cours",
-  titreKpi: "Carte", kpiAction: { lib: "Outils avec partenaire localisé", ref: "outils avec partenaire localisé", test: a => a.lats.some(x => nombre(x) != null) },
+  sansInfos: true,   // pas de boutons « Catégories et types d'action » / « Méthode de calcul »
+  boutonsHaut: () => { const n = new Set(TOUTES.filter(l => estIRC(l) && passe(l, "type")).map(l => l.a)).size;
+    return h("button", { class: "bouton-norm" + (AVEC_IRC ? " actif" : ""), title: "Afficher ou masquer les IRC sur la carte",
+      onclick: e => { e.stopPropagation(); AVEC_IRC = !AVEC_IRC; rendre(); } }, (AVEC_IRC ? "☑" : "☐") + ` Afficher les IRC (${fmtN(n)})`); },
   fichierCsv: "outils_irx_par_lieu.csv",
   titreTableau: "Outils IR-x en cours — une ligne par partenaire",
   lignes: actions => actions.flatMap(a => {
@@ -1246,7 +1307,7 @@ const MODULE = {
   // Filtres de la carte (dans le bandeau du haut) : type, institut, secteur, pays, partenaire étranger, partenaire français
   filtreHaut: ["type", "institut", "secteur", "pays", "partenaire", "tutelle"],
   filtres: [
-    { cle: "type", lib: "Type d'action", valeur: l => l.a.type },
+    { cle: "type", lib: "Type d'action", valeur: l => estIRC(l) ? [] : l.a.type },   // IRC : bouton « Afficher les IRC »
     { cle: "institut", lib: "Institut CNRS", valeur: l => l.a.instituts },
     { cle: "secteur", lib: "Secteur DEI", valeur: l => l.a.secteurs },
     { cle: "pays", lib: "Pays", valeur: l => l.pays },
@@ -1263,25 +1324,20 @@ const MODULE = {
   vue(lignes) {
     const large = el => { el.classList.add("large"); return el; };
     const loc = l => l.lat != null && l.lon != null, lieux = ls => new Set(ls.filter(loc).map(l => l.lat.toFixed(3) + "," + l.lon.toFixed(3))).size;   // comme les points de la carte
-    const estIRC = l => norm(l.a.type).startsWith("IRC");
     POINTS = pointsCarte(L().filter(l => AVEC_IRC || !estIRC(l)));
     if (!CARTE_EL) CARTE_EL = h("div", { class: "carte-map" });
     const sansCoord = ABSENTES.has("lat") || ABSENTES.has("lon");
-    const types = uniques(TOUTES.map(l => l.a.type)).sort((x, y) => x.localeCompare(y, "fr"));
-    const legende = h("div", { class: "legende" }, types.map(t => pastille(couleurType(t), t)), pastille(COUL_MULTI, "Plusieurs types"),
-      h("span", { class: "sep" }, "Taille du point : nombre d'outils au même lieu ; clic sur un point : liste des outils"));
+    const types = uniques(TOUTES.filter(l => AVEC_IRC || !estIRC(l)).map(l => l.a.type)).sort((x, y) => x.localeCompare(y, "fr"));
+    const legende = h("div", { class: "legende" }, types.map(t => pastille(couleurType(t), t)), pastille(COUL_MULTI, "Plusieurs types"));
     const carteGeo = large(carte(`Partenaires des outils IR-x en cours — ${fmtN(POINTS.lieux.length)} lieux`, null,
-      h("div", {}, h("div", { class: "barre-outils" },
-        h("button", { class: "bouton-norm" + (AVEC_IRC ? " actif" : ""), title: "Afficher ou masquer les IRC sur la carte",
-          onclick: e => { e.stopPropagation(); AVEC_IRC = !AVEC_IRC; rendre(); } }, (AVEC_IRC ? "☑" : "☐") + ` Afficher les IRC (${fmtN(new Set(L().filter(estIRC).map(l => l.a)).size)})`)),
+      h("div", {},
         sansCoord ? h("p", { class: "vide" }, "Colonnes « LAT » et « LON » absentes de la table Grist : la carte ne peut pas placer les partenaires.")
           : CARTE_ERREUR ? h("p", { class: "vide" }, "Carte indisponible : " + CARTE_ERREUR) : CARTE_EL),
       legende));
     carteGeo.dataset.boutons = "carte";
     return [
       large(carte("Chiffres clés", null,
-        h("div", { class: "tuiles" }, tuile("Lieux localisés", fmtN(lieux(lignes)), pt(lieux(lignes), lieux(TOUTES), fmtN, "lieux")),
-          tuile("Partenariats localisés", fmtN(lignes.filter(loc).length), pt(lignes.filter(loc).length, lignes.length, fmtN, "partenariats"))))),
+        h("div", { class: "tuiles" }))),   // chiffres clés communs (outils, IRL / IRP / IRN, pays)
       carteGeo
     ];
   },
