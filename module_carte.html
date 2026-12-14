@@ -213,7 +213,7 @@ tbody tr:nth-child(odd) { background: #f3f4f7; }
 // ============================================================================
 // PARAMÈTRES COMMUNS (identiques dans les trois modules)
 // ============================================================================
-const VERSION = "14 déc. 2026 · v4.1";
+const VERSION = "14 déc. 2026 · v4.3";
 const P = {
   // Colonnes de la table des actions (libellé Grist ; le widget ignore casse, accents et ponctuation)
   colonnes: { action: "ACTION", categorie: "CATEGORIE D'ACTION", type: "TYPE D'ACTION", institut: "INSTITUT",
@@ -710,6 +710,9 @@ function chiffresSansMontant(groupeModule) {
   const p1 = Object.entries(g).sort((x, y) => y[1] - x[1])[0];
   return h("div", { class: "groupes-kpi" },
     groupeKpi("Actions", [tuile(MODULE.libActions || "Actions en cours", fmtN(AF.length), pt(AF.length, AT.length, fmtN, MODULE.refActions || "actions en cours")),
+      // nombre d'outils par type (ex. IRL, IRP, IRN), chacun rapporté au total de ce type
+      ...(MODULE.kpiTypes || []).map(t => { const de = ls => ls.filter(l => norm(l.a.type).startsWith(norm(t))).length;
+        return tuile(`Nombre d'${t}`, fmtN(de(AF)), pt(de(AF), de(AT), fmtN, `${t} en cours`)); }),
       ex ? tuile(ex.lib, fmtN(nex), AF.length < AT.length ? pt(nex, nexT, fmtN, ex.ref) : pt(nex, AT.length, fmtN, MODULE.refActions || "actions en cours")) : null]),
     groupeKpi("Pays", [tuile("Pays concernés", fmtN(nb(AF)), pt(nb(AF), nb(AT), fmtN, "pays")),
       tuile("1er pays de collaboration", p1 ? p1[0] : "—", p1 ? `${fmtN(p1[1])} ${MODULE.unite || "actions"} sur ${fmtN(AF.length)} (${fmtPart(p1[1] / AF.length)})` : null)]),
@@ -1127,7 +1130,11 @@ async function demarrer(force) {
       document.getElementById("etat").textContent = "" +
         (r.manquantes.length ? ` ⚠ Colonnes absentes : ${r.manquantes.join(", ")}.` : "") +
         (r.colEnCours ? "" : ` ⚠ Colonne « ${P.colonneEnCours} » introuvable : toutes les lignes sont prises.`) +
-        (r.meta ? "" : " ⚠ Métadonnées Grist illisibles : les colonnes liées sont devinées.") + avisGarder;
+        (r.meta ? "" : " ⚠ Métadonnées Grist illisibles : les colonnes liées sont devinées.") + avisGarder +
+        (MODULE.garder ? ` — Diagnostic carte : table ${r.tA} · ${fmtN(r.n)} lignes lues · ${fmtN(r.actions.length)} actions en cours (${P.colonneEnCours} ${r.colEnCours ? "trouvée" : "absente"}) · ` +
+          `colonne ${P.colonnes.outilsEnCours} ${ABSENTES.has("outilsEnCours") ? "ABSENTE" : "trouvée"}, valeurs : ${uniques(r.actions.map(a => a.outilsBrut || "(vide)")).slice(0, 6).join(" / ")} · ` +
+          `${fmtN(retenues.length)} outils retenus · LAT/LON ${ABSENTES.has("lat") || ABSENTES.has("lon") ? "ABSENTES" : "trouvées"}, ` +
+          `${fmtN(retenues.filter(a => a.lats.some(x => isFinite(parseFloat(String(x).replace(",", "."))))).length)} outils avec coordonnées · ${VERSION}` : "");
       rendre();
     } catch (e) { console.error(e); document.getElementById("app").replaceChildren(h("div", { class: "erreur large" }, e.message || String(e))); }
     finally { enCours = null; }
@@ -1147,6 +1154,7 @@ const STYLE_CARTE = "https://basemaps.cartocdn.com/gl/positron-gl-style/style.js
 const COUL_MULTI = "#C2255C";   // lieu avec des outils de plusieurs types
 const COUL_TYPES = { IRP: C.bleuf, IRL: C.violet, IRN: C.vert, IEA: C.orange, IRC: C.jaune };
 const couleurType = t => COUL_TYPES[norm(t).replace(/[^A-Z]/g, "").slice(0, 3)] || C.grisf;   // lieu avec des actions de plusieurs catégories
+let AVEC_IRC = false;   // les IRC sont retirés des points, sauf si le bouton « Afficher les IRC » est coché
 let CARTE = null, CARTE_EL = null, CARTE_PRETE = false, CARTE_ERREUR = null, CARTE_CHARGE = null, PROJECTION = "mercator", CARTE_CADRE = false, POPUP = null;
 function chargerMaplibre() {
   if (window.maplibregl) return Promise.resolve();
@@ -1167,13 +1175,12 @@ function pointsCarte(lignes) {
     if (!g.has(k)) g.set(k, { lat: l.lat, lon: l.lon, lieu: l.lieu, lignes: [] });
     g.get(k).lignes.push(l);
   }
-  const sel = choix("lieu");
   const feats = [...g.values()].map((p, i) => {
     const acts = new Set(p.lignes.map(l => l.a)), cats = new Set(p.lignes.map(l => l.a.type)), n = acts.size;
     const m = p.lignes.reduce((s, l) => s + l.m, 0);
     return { type: "Feature", id: i, geometry: { type: "Point", coordinates: [p.lon, p.lat] },
       properties: { k: i, lieu: p.lieu, n, m, r: Math.min(26, 4 + 3 * Math.sqrt(n)), c: cats.size > 1 ? COUL_MULTI : couleurType([...cats][0]),
-        o: sel.size && !sel.has(p.lieu) ? 0.25 : 0.88 } };
+        o: 0.88 } };
   }).sort((a, b) => b.properties.n - a.properties.n);
   return { geo: { type: "FeatureCollection", features: feats }, lieux: [...g.values()] };
 }
@@ -1183,8 +1190,7 @@ function bulle(p) {
   const rows = [...parAction].sort((x, y) => String(x[0].action).localeCompare(String(y[0].action), "fr")).slice(0, 20).map(([a, ps]) =>
     `<li><b>${esc(a.action)}</b> — ${esc(a.type)} · ${esc(a.instituts.join(", "))}<br><span>${esc(uniques(ps).join(", "))}</span></li>`).join("");
   const reste = parAction.size > 20 ? `<p class="reste">… et ${parAction.size - 20} autres outils</p>` : "";
-  return `<div class="bulle-carte"><h4>${esc(p.lieu)}</h4><p>${parAction.size} outil${parAction.size > 1 ? "s" : ""} IR-x</p><ul>${rows}</ul>${reste}
-    <button type="button" class="filtrer-lieu">${choix("lieu").has(p.lieu) ? "Retirer le filtre sur ce lieu" : "Filtrer sur ce lieu"}</button></div>`;
+  return `<div class="bulle-carte"><h4>${esc(p.lieu)}</h4><p>${parAction.size} outil${parAction.size > 1 ? "s" : ""} IR-x</p><ul>${rows}</ul>${reste}</div>`;
 }
 function controle(titre, texte, action) {
   return { onAdd() { const g = h("div", { class: "maplibregl-ctrl maplibregl-ctrl-group" },
@@ -1213,8 +1219,6 @@ function creerCarte() {
       if (!p) return;
       if (POPUP) POPUP.remove();
       POPUP = new maplibregl.Popup({ maxWidth: "380px" }).setLngLat([p.lon, p.lat]).setHTML(bulle(p)).addTo(CARTE);
-      const b = POPUP.getElement().querySelector(".filtrer-lieu");
-      if (b) b.addEventListener("click", ev => { ev.stopPropagation(); POPUP.remove(); basculer("lieu", p.lieu); });
     });
     CARTE_PRETE = true; majCarte();
     if (!CARTE_CADRE) { CARTE_CADRE = true; cadrer(); }
@@ -1227,6 +1231,7 @@ function majCarte() {
 }
 const MODULE = {
   // La carte ne montre que les outils IR-x en cours (colonne OUTILS IR-X EN COURS = OUI) et pas le budget
+  kpiTypes: ["IRL", "IRP", "IRN"],
   garder: a => a.outilsEnCours, garderSecours: a => norm(a.categorie).startsWith("OUTILS"), sansMontant: true, unite: "outils", libActions: "Outils IR-x en cours", refActions: "outils en cours",
   titreKpi: "Carte", kpiAction: { lib: "Outils avec partenaire localisé", ref: "outils avec partenaire localisé", test: a => a.lats.some(x => nombre(x) != null) },
   fichierCsv: "outils_irx_par_lieu.csv",
@@ -1238,30 +1243,37 @@ const MODULE = {
     return a.partenaires.map((p, k) => ({ a, partenaire: p, ville: al(a.villes, k), pays: al(a.pays, k), n, m: a.montant / n,
       lat: nombre(al(a.lats, k)), lon: nombre(al(a.lons, k)), lieu: lx[k] }));
   }),
-  filtres: avecCommuns([
-    { cle: "lieu", lib: "Lieu", valeur: l => l.lieu },
-    { cle: "pays", lib: "Pays du partenaire", valeur: l => l.pays },
-    { cle: "partenaire", lib: "Partenaire", valeur: l => l.partenaire }
-  ]).filter(f => f.cle !== "financeur"),   // pas de budget dans ce module
+  // Filtres de la carte (dans le bandeau du haut) : type, institut, secteur, pays, partenaire étranger, partenaire français
+  filtreHaut: ["type", "institut", "secteur", "pays", "partenaire", "tutelle"],
+  filtres: [
+    { cle: "type", lib: "Type d'action", valeur: l => l.a.type },
+    { cle: "institut", lib: "Institut CNRS", valeur: l => l.a.instituts },
+    { cle: "secteur", lib: "Secteur DEI", valeur: l => l.a.secteurs },
+    { cle: "pays", lib: "Pays", valeur: l => l.pays },
+    { cle: "partenaire", lib: "Partenaire étranger", valeur: l => l.partenaire },
+    { cle: "tutelle", lib: "Partenaire français", valeur: l => l.a.tutelles }
+  ],
   colonnes: [
-    { t: "LIEU", v: l => l.lieu, cle: "lieu" }, { t: "PAYS", v: l => l.pays, cle: "pays" }, { t: "PARTENAIRE", v: l => l.partenaire, cle: "partenaire" },
-    { t: "ACTION", v: l => l.a.action }, { t: "CATÉGORIE", v: l => l.a.categorie, cle: "categorie" }, { t: "TYPE D'ACTION", v: l => l.a.type, cle: "type" },
-    { t: "INSTITUT(S)", v: l => l.a.instituts, cle: "institut" }, { t: "DÉBUT", v: l => l.a.debut }, { t: "FIN", v: l => l.a.fin },
+    { t: "LIEU", v: l => l.lieu }, { t: "PAYS", v: l => l.pays, cle: "pays" }, { t: "PARTENAIRE ÉTRANGER", v: l => l.partenaire, cle: "partenaire" },
+    { t: "PARTENAIRE(S) FRANÇAIS (TUTELLES)", v: l => l.a.tutelles, cle: "tutelle" },
+    { t: "ACTION", v: l => l.a.action }, { t: "TYPE D'ACTION", v: l => l.a.type, cle: "type" },
+    { t: "INSTITUT(S) CNRS", v: l => l.a.instituts, cle: "institut" }, { t: "SECTEUR DEI", v: l => l.a.secteurs, cle: "secteur" }, { t: "DÉBUT", v: l => l.a.debut }, { t: "FIN", v: l => l.a.fin },
     { t: "LATITUDE", v: l => l.lat ?? "" }, { t: "LONGITUDE", v: l => l.lon ?? "" }
   ],
   vue(lignes) {
     const large = el => { el.classList.add("large"); return el; };
     const loc = l => l.lat != null && l.lon != null, lieux = ls => new Set(ls.filter(loc).map(l => l.lat.toFixed(3) + "," + l.lon.toFixed(3))).size;   // comme les points de la carte
-    UTILISES.add("lieu");
-    POINTS = pointsCarte(L("lieu"));
+    const estIRC = l => norm(l.a.type).startsWith("IRC");
+    POINTS = pointsCarte(L().filter(l => AVEC_IRC || !estIRC(l)));
     if (!CARTE_EL) CARTE_EL = h("div", { class: "carte-map" });
-    const f = MODULE.filtres.find(x => x.cle === "lieu");
     const sansCoord = ABSENTES.has("lat") || ABSENTES.has("lon");
     const types = uniques(TOUTES.map(l => l.a.type)).sort((x, y) => x.localeCompare(y, "fr"));
     const legende = h("div", { class: "legende" }, types.map(t => pastille(couleurType(t), t)), pastille(COUL_MULTI, "Plusieurs types"),
       h("span", { class: "sep" }, "Taille du point : nombre d'outils au même lieu ; clic sur un point : liste des outils"));
     const carteGeo = large(carte(`Partenaires des outils IR-x en cours — ${fmtN(POINTS.lieux.length)} lieux`, null,
-      h("div", {}, h("div", { class: "barre-outils" }, effacer("lieu"), boutonFiltre(f)),
+      h("div", {}, h("div", { class: "barre-outils" },
+        h("button", { class: "bouton-norm" + (AVEC_IRC ? " actif" : ""), title: "Afficher ou masquer les IRC sur la carte",
+          onclick: e => { e.stopPropagation(); AVEC_IRC = !AVEC_IRC; rendre(); } }, (AVEC_IRC ? "☑" : "☐") + ` Afficher les IRC (${fmtN(new Set(L().filter(estIRC).map(l => l.a)).size)})`)),
         sansCoord ? h("p", { class: "vide" }, "Colonnes « LAT » et « LON » absentes de la table Grist : la carte ne peut pas placer les partenaires.")
           : CARTE_ERREUR ? h("p", { class: "vide" }, "Carte indisponible : " + CARTE_ERREUR) : CARTE_EL),
       legende));
