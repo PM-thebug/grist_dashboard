@@ -145,7 +145,7 @@ select.limite { font: inherit; font-size: 13px; padding: 4px 6px; border: 1px so
 .dc-detail { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 8px; font-size: 13.5px; }
 .dc-part { display: inline-flex; align-items: center; gap: 6px; } .dc-part i { width: 12px; height: 12px; border: 1px solid transparent; }
 .dc-part small { color: var(--doux); } .dc-part.total { font-weight: 700; } .dc-part.total i { display: none; }
-.carte-map { height: 620px; border-radius: 8px; overflow: hidden; background: #eef2f5; }
+.carte-map { height: max(760px, 72vh); border-radius: 8px; overflow: hidden; background: #eef2f5; }
 .carte-agrandie .carte-map { height: calc(94vh - 170px); }
 .bulle-carte { font-size: 12.5px; max-height: 320px; overflow: auto; } .bulle-carte h4 { margin: 0 0 2px; font-size: 14px; color: var(--bleuf); }
 .bulle-carte p { margin: 0 0 6px; color: var(--doux); } .bulle-carte ul { margin: 0 0 8px; padding-left: 16px; } .bulle-carte li { margin-bottom: 5px; }
@@ -184,6 +184,7 @@ main { padding: 12px 16px 32px; display: grid; gap: 14px; grid-template-columns:
 .bascule button.actif { background: var(--bleuf); color: #fff; border-color: var(--bleuf); box-shadow: none; }
 .barres .ligne.estompe .piste, .barres .ligne.estompe .lib, .barres .ligne.estompe .val { opacity: .35; }
 .legende { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 13px; }
+.legende.legende-haut { margin: 2px 0 14px; }   /* légende sous le titre, espacée du graphique */
 .legende .sep { margin-left: 10px; font-weight: 600; } .legende .sep::before { display: none; }
 .legende span::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 5px; vertical-align: -1px; background: var(--c); border: 1px solid var(--b, transparent); }
 .note { margin: 6px 0 0; font-size: 12.5px; color: var(--doux); }
@@ -213,7 +214,7 @@ tbody tr:nth-child(odd) { background: #f3f4f7; }
 // ============================================================================
 // PARAMÈTRES COMMUNS (identiques dans les trois modules)
 // ============================================================================
-const VERSION = "14 déc. 2026 · v4.9";
+const VERSION = "14 déc. 2026 · v5.1";
 const P = {
   // Colonnes de la table des actions (libellé Grist ; le widget ignore casse, accents et ponctuation)
   colonnes: { action: "ACTION", categorie: "CATEGORIE D'ACTION", type: "TYPE D'ACTION", institut: "INSTITUT",
@@ -842,7 +843,10 @@ const pastille = (c, t) => h("span", { style: { "--c": c, "--b": CLAIRES.has(c) 
 // Carte : titre à gauche ; la liste de filtre de son graphique (.barre-outils) est remontée en haut à droite
 function carte(titre, st, ...contenu) {
   const corps = h("div", {}, contenu), outils = corps.querySelector(".barre-outils");
-  return h("section", { class: "carte" }, h("div", { class: "tete" }, h("h2", {}, titre), outils), corps);
+  // Légendes des graphiques : placées entre le titre et le graphique (pas celles des chiffres clés)
+  const legendes = [...corps.querySelectorAll(".legende")].filter(l => !l.closest(".groupes-kpi, .tuiles, .decomp"));
+  legendes.forEach(l => l.classList.add("legende-haut"));
+  return h("section", { class: "carte" }, h("div", { class: "tete" }, h("h2", {}, titre), outils), ...legendes, corps);
 }
 // Part du total (toutes les lignes) affichée sous un chiffre clé quand des filtres réduisent la sélection
 // Référence au total sous un chiffre clé : « sur 549 au total (13,3 %) » ; ptM pour les montants
