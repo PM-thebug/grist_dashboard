@@ -208,7 +208,7 @@ tbody tr:nth-child(odd) { background: #f3f4f7; }
 // ============================================================================
 // PARAMÈTRES COMMUNS (identiques dans les trois modules)
 // ============================================================================
-const VERSION = "11 déc. 2026 · v3.5";
+const VERSION = "14 déc. 2026 · v3.6";
 const P = {
   // Colonnes de la table des actions (libellé Grist ; le widget ignore casse, accents et ponctuation)
   colonnes: { action: "ACTION", categorie: "CATEGORIE D'ACTION", type: "TYPE D'ACTION", institut: "INSTITUT",
@@ -936,6 +936,11 @@ function tableau(lignes) {
   return h("section", { class: "carte large" },
     h("div", { class: "outils" }, h("h2", {}, MODULE.titreTableau),
       h("span", { class: "compte" }, `${fmtN(l.length)} ligne${l.length > 1 ? "s" : ""}`),
+      (() => {   // réinitialiser les filtres des colonnes du tableau (y compris ceux partagés avec un graphique)
+        const cles = cols.map(c => filtreCol(c)).filter(Boolean).map(f => f.cle), actifs = cles.some(k => choix(k).size);
+        return h("button", { class: actifs ? "reinit actif" : "reinit", disabled: !actifs || null, title: "Retirer les filtres posés sur les colonnes du tableau",
+          onclick: () => { cles.forEach(k => choix(k).clear()); OUVERT = null; TAB.page = 1; rendre(); } }, "↺ Réinitialiser les filtres du tableau");
+      })(),
       h("button", { onclick: excel, title: "Télécharger les lignes filtrées au format Excel" }, "⬇ Excel"),
 ),
     h("div", { class: "tablo" }, h("table", { class: "fixe", style: { width: largeurs.reduce((s, w) => s + w, 0) + "px" } },
