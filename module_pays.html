@@ -213,7 +213,7 @@ tbody tr:nth-child(odd) { background: #f3f4f7; }
 // ============================================================================
 // PARAMÈTRES COMMUNS (identiques dans les trois modules)
 // ============================================================================
-const VERSION = "14 déc. 2026 · v4.6";
+const VERSION = "14 déc. 2026 · v4.8";
 const P = {
   // Colonnes de la table des actions (libellé Grist ; le widget ignore casse, accents et ponctuation)
   colonnes: { action: "ACTION", categorie: "CATEGORIE D'ACTION", type: "TYPE D'ACTION", institut: "INSTITUT",
@@ -225,6 +225,10 @@ const P = {
     lat: "LAT", lon: "LON", outilsEnCours: "OUTILS IR-X EN COURS",
     catPersonnel: "NOM_PORTEUR_PERSONNEL_CATEGORIE", permanent: "NOM_PORTEUR_PERSONNEL_PERMANENT", sexe: "SEXE PORTEUR",
     field: "$OA_field", domaine: "OA_domain", topic: "OA_p_topic" },
+  // Table des FINANCEMENTS (une ligne par financement) : source des montants par financeur, comme le script R.
+  // Sans cette table, repli sur SOURCE FINANCEMENT + MONTANT (2026) de la table des actions.
+  financements: { action: "Action", source: "Source", annee: "Année", montant: "Montant prévu" },
+  annee: 2026,                          // seuls les financements de cette année (ou sans année) sont retenus
   colonneEnCours: "ACTIONS EN COURS",   // seules les actions dont cette colonne vaut…
   valeurEnCours: "OUI",                 // …cette valeur sont gardées (casse et espaces ignorés)
   // Effectifs de chercheurs par institut (code), pour les montants « pour 1000 chercheurs ».
@@ -451,8 +455,48 @@ async function charger(options) {
       field: txt("field"), domaine: DOMAINES[txt("domaine")] || txt("domaine"), topic: txt("topic"), partFin: financeurs(v("source"), enNombre(v("montant"))) });
     const a = actions[actions.length - 1]; a.financeursInst = Object.keys(a.partFin).filter(k => k !== "DEI");
   }
+  // --- Table des FINANCEMENTS : mêmes règles que le script R --------------------------------------
+  // année = P.annee (ou vide) ; plusieurs sources -> parts égales ; source contenant « DEI » -> DEI ;
+  // rattachement à l'action par son NOM (majuscules, espaces normalisés) ; homonymes -> parts égales ;
+  // financement sans action correspondante -> écarté (signalé).
+  const pf = P.financements;
+  let tF = options.tableFinancements && tables.includes(options.tableFinancements) ? options.tableFinancements : null;
+  if (!tF) for (const t of tables.filter(t => t !== tA)) { try { const cs = await colsDe(t);
+    if ([pf.action, pf.source, pf.montant].every(x => trouver(cs, x))) { tF = t; break; } } catch (e) {} }
+  const fin = { table: tF, lignes: 0, ecartees: 0, montantEcarte: 0, autreAnnee: 0 };
+  if (tF) {
+    etape(`Lecture de la table ${tF}…`);
+    const csF = await colsDe(tF), dF = await tableG(tF);
+    const lireF = async c => {
+      if (!c) return new Array(dF.id.length).fill(null);
+      const brut = dF[c.colId] || [], m = /^Ref(List)?:(.+)$/.exec(c.type || "");
+      if (m) { const disp = c.display && dF[c.display];
+        if (disp && disp.some(v => v != null && typeof v !== "number")) return disp;
+        const t = await nomsDe(m[2], c.visible);
+        return brut.map(v => typeof v === "number" ? (v ? t.m.get(v) ?? null : null)
+          : Array.isArray(v) && v[0] === "L" ? ["L", ...v.slice(1).map(x => typeof x === "number" ? t.m.get(x) : x)] : v); }
+      const out = []; for (const v of brut) out.push(await decoder(v)); return out;
+    };
+    const [fA, fS, fY, fM] = await Promise.all([pf.action, pf.source, pf.annee, pf.montant].map(x => lireF(trouver(csF, x))));
+    const cle = x => squish(Array.isArray(x) ? liste(x).join(", ") : x ?? "").toUpperCase();
+    const parNom = new Map(); for (const a of actions) { const k = cle(a.action); if (!parNom.has(k)) parNom.set(k, []); parNom.get(k).push(a); }
+    for (const a of actions) { a.partFin = {}; a.montantFin = 0; }
+    for (let i = 0; i < dF.id.length; i++) {
+      const mt = enNombre(fM[i]); if (mt == null || isNaN(mt)) continue;
+      const an = enNombre(fY[i]); if (an != null && !isNaN(an) && an && an !== P.annee) { fin.autreAnnee++; continue; }
+      fin.lignes++;
+      const cibles = parNom.get(cle(fA[i]));
+      if (!cibles) { fin.ecartees++; fin.montantEcarte += mt; continue; }
+      const part = financeurs(fS[i], mt / cibles.length);
+      for (const a of cibles) { a.montantFin += mt / cibles.length; for (const [k, v] of Object.entries(part)) a.partFin[k] = (a.partFin[k] || 0) + v; }
+    }
+    // Contrôle (comme le script R) : MONTANT (2026) de l'action = somme de ses financements, à 1 € près
+    const ec = actions.filter(a => Math.abs((a.montant || 0) - a.montantFin) > 1);
+    fin.ecarts = ec.length; fin.ecartCumul = ec.reduce((t, a) => t + (a.montant || 0) - a.montantFin, 0);
+    for (const a of actions) a.financeursInst = Object.keys(a.partFin).filter(k => k !== "DEI");
+  }
   const effNom = {}; for (const [c, e] of Object.entries(effectifs)) effNom[nomDe(c)] = e;
-  return { tA, n, colEnCours, manquantes, actions, refs: [...refsLues], meta: !!meta, effNom, tEff };
+  return { tA, n, colEnCours, manquantes, actions, refs: [...refsLues], meta: !!meta, effNom, tEff, fin };
 }
 
 // ============================================================================
@@ -598,7 +642,7 @@ function barresInstituts(lignes) {
   const g = {};
   for (const l of lignes) {
     if (cle === "institut") { for (const k of l.a.instituts) g[k] = (g[k] || 0) + l.m / l.a.instituts.length; }
-    else { const r = l.a.montant ? l.m / l.a.montant : 0;   // part de l'action portée par cette ligne
+    else { const r = l.a.montant ? l.m / l.a.montant : 1 / (l.n || 1);   // part de l'action portée par cette ligne
       for (const [k, v] of Object.entries(l.a.partFin)) if (k !== "DEI") g[k] = (g[k] || 0) + v * r; }
   }
   const eff = D.effNom || {};
@@ -1140,7 +1184,10 @@ async function demarrer(force) {
       document.getElementById("etat").textContent = "" +
         (r.manquantes.length ? ` ⚠ Colonnes absentes : ${r.manquantes.join(", ")}.` : "") +
         (r.colEnCours ? "" : ` ⚠ Colonne « ${P.colonneEnCours} » introuvable : toutes les lignes sont prises.`) +
-        (r.meta ? "" : " ⚠ Métadonnées Grist illisibles : les colonnes liées sont devinées.") + avisGarder ;
+        (r.meta ? "" : " ⚠ Métadonnées Grist illisibles : les colonnes liées sont devinées.") + avisGarder +
+        (MODULE.sansMontant ? "" : !r.fin.table ? " ⚠ Table des financements introuvable : montants par financeur tirés de SOURCE FINANCEMENT."
+          : (r.fin.ecartees ? ` ⚠ ${r.fin.ecartees} financement(s) sans action correspondante (${fmtEuro(r.fin.montantEcarte)}) écartés, comme dans le script R.` : "") +
+            (r.fin.ecarts ? ` ⚠ ${r.fin.ecarts} action(s) dont le MONTANT (${P.annee}) diffère de la somme des financements (écart cumulé ${fmtEuro(r.fin.ecartCumul)}).` : ""));
       rendre();
     } catch (e) { console.error(e); document.getElementById("app").replaceChildren(h("div", { class: "erreur large" }, e.message || String(e))); }
     finally { enCours = null; }
