@@ -213,7 +213,7 @@ tbody tr:nth-child(odd) { background: #f3f4f7; }
 // ============================================================================
 // PARAMÈTRES COMMUNS (identiques dans les trois modules)
 // ============================================================================
-const VERSION = "14 déc. 2026 · v4.5";
+const VERSION = "14 déc. 2026 · v4.7";
 const P = {
   // Colonnes de la table des actions (libellé Grist ; le widget ignore casse, accents et ponctuation)
   colonnes: { action: "ACTION", categorie: "CATEGORIE D'ACTION", type: "TYPE D'ACTION", institut: "INSTITUT",
@@ -584,7 +584,14 @@ function barresSeules(r, { fmt = fmtCourt, filtre, couleur = () => NEUTRE, segme
 // Graphique institut : pour chaque institut, deux barres — montant réel (bleu foncé) et montant pour
 // 1000 chercheurs (jaune). Le bouton « Actions portées / Actions financées » choisit le montant montré.
 // Clic sur une barre = filtre Institut porteur ou Institut financeur selon ce choix.
-let ROLE_INST = "financeur", NORM_INST = true;   // mode par défaut ; 2e barre (pour 1000 chercheurs) affichée
+let ROLE_INST = "financeur", NORM_INST = true, TRI_INST = "alpha";   // tri : alpha | reel | norm   // mode par défaut ; 2e barre (pour 1000 chercheurs) affichée
+const TRIS_INST = { alpha: "A → Z", reel: "Montant ↓", norm: "Pour 1000 chercheurs ↓" };
+function triInst(a, b) {
+  const t = TRI_INST === "norm" && !NORM_INST ? "reel" : TRI_INST;
+  if (t === "reel" && b.v !== a.v) return b.v - a.v;
+  if (t === "norm" && (b.n ?? -1) !== (a.n ?? -1)) return (b.n ?? -1) - (a.n ?? -1);   // effectif inconnu en dernier
+  return a.lib.localeCompare(b.lib, "fr");
+}
 function barresInstituts(lignes) {
   const cle = ROLE_INST === "porteur" ? "institut" : "financeur";
   UTILISES.add("institut"); UTILISES.add("financeur");
@@ -596,7 +603,7 @@ function barresInstituts(lignes) {
   }
   const eff = D.effNom || {};
   const r = pourImage(Object.entries(g).map(([lib, v]) => ({ lib, v, n: eff[lib] > 0 ? v / eff[lib] * 1000 : null }))
-    .sort((a, b) => a.lib.localeCompare(b.lib, "fr")), cle);                       // instituts par ordre alphabétique
+    .sort(triInst), cle);                                       // ordre alphabétique (défaut) ou du plus grand au plus petit
   const max = Math.max(1, ...r.map(x => Math.max(x.v, NORM_INST ? x.n || 0 : 0)));
   const sel = choix(cle);
   const barre = (x, v, coul, quoi) => h("div", { class: "double", title: `${x.lib} — ${quoi} : ${v == null ? "effectif inconnu" : fmtCourt(v)}` },
@@ -605,7 +612,9 @@ function barresInstituts(lignes) {
   return h("div", {},
     h("div", { class: "barre-outils" }, effacer(cle),
       h("button", { class: "bouton-norm" + (NORM_INST ? " actif" : ""), title: "Afficher ou masquer la barre « pour 1000 chercheurs »",
-        onclick: e => { e.stopPropagation(); NORM_INST = !NORM_INST; rendre(); } }, (NORM_INST ? "☑" : "☐") + " Pour 1000 chercheurs"),
+        onclick: e => { e.stopPropagation(); NORM_INST = !NORM_INST; if (!NORM_INST && TRI_INST === "norm") TRI_INST = "reel"; rendre(); } }, (NORM_INST ? "☑" : "☐") + " Pour 1000 chercheurs"),
+      h("span", { class: "bascule", title: "Ordre des instituts" }, Object.entries(TRIS_INST).filter(([k]) => k !== "norm" || NORM_INST).map(([k, lib]) =>
+        h("button", { class: TRI_INST === k ? "actif" : null, onclick: e => { e.stopPropagation(); TRI_INST = k; rendre(); } }, lib))),
       h("span", { class: "bascule" },
         h("button", { class: ROLE_INST === "porteur" ? "actif" : null, onclick: () => { ROLE_INST = "porteur"; rendre(); } }, "Actions portées"),
         h("button", { class: ROLE_INST === "financeur" ? "actif" : null, onclick: () => { ROLE_INST = "financeur"; rendre(); } }, "Actions financées"))),
@@ -1165,6 +1174,7 @@ function chargerMaplibre() {
 const nombre = x => { const v = parseFloat(String(x ?? "").replace(",", ".")); return isFinite(v) ? v : null; };
 const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 // Points : un par lieu (coordonnées arrondies), avec la liste des lignes du lieu
+const JAUNE_IRC = "#F2C200", BORD_IRC = "#7A5C00";   // IRC : contour jaune épais (le jaune pâle seul ne se voit pas sur le fond clair)
 let SEL = null, LIGNES_CARTE = [];   // action sélectionnée (clic) : tous ses partenaires sont mis en évidence
 function pointsCarte(lignes) {
   LIGNES_CARTE = lignes;
@@ -1177,11 +1187,17 @@ function pointsCarte(lignes) {
     g.get(k).lignes.push(l);
   }
   const feats = [...g.values()].map((p, i) => {
-    const acts = new Set(p.lignes.map(l => l.a)), cats = new Set(p.lignes.map(l => l.a.type)), n = acts.size;
+    const acts = new Set(p.lignes.map(l => l.a)), n = acts.size;
+    const irc = p.lignes.some(l => norm(l.a.type).startsWith("IRC")) ? 1 : 0;
+    const tousTypes = new Set(p.lignes.map(l => l.a.type)), autres = [...tousTypes].filter(t => !norm(t).startsWith("IRC"));
+    const cats = new Set(autres.length ? autres : tousTypes);   // la couleur suit les autres types ; l'IRC est montré par le contour
+    const choisi = SEL && acts.has(SEL);
     const m = p.lignes.reduce((s, l) => s + l.m, 0);
     return { type: "Feature", id: i, geometry: { type: "Point", coordinates: [p.lon, p.lat] },
       properties: { k: i, lieu: p.lieu, n, m, r: Math.min(26, 4 + 3 * Math.sqrt(n)), c: cats.size > 1 ? COUL_MULTI : couleurType([...cats][0]),
-        o: SEL ? (acts.has(SEL) ? 0.95 : 0.12) : 0.88, sw: SEL && acts.has(SEL) ? 2.5 : 1.2, sc: SEL && acts.has(SEL) ? "#1F2A33" : "#ffffff" } };
+        irc, o: SEL ? (choisi ? 0.95 : 0.12) : 0.9,
+        sw: irc ? 3.5 : choisi ? 2.5 : 1.2, sc: irc ? JAUNE_IRC : choisi ? "#1F2A33" : "#ffffff",
+        hr: Math.min(26, 4 + 3 * Math.sqrt(n)) + 3.5 } };
   }).sort((a, b) => b.properties.n - a.properties.n);
   return { geo: { type: "FeatureCollection", features: feats }, lieux: [...g.values()] };
 }
@@ -1264,7 +1280,10 @@ function creerCarte() {
   CARTE.on("load", () => {
     limiterMonde();
     CARTE.addSource("lieux", { type: "geojson", data: POINTS.geo });
-    CARTE.addLayer({ id: "lieux", type: "circle", source: "lieux", paint: { "circle-radius": ["get", "r"], "circle-color": ["get", "c"], "circle-opacity": ["get", "o"],
+    // Liseré foncé autour du contour jaune des IRC, pour qu'il ressorte sur le fond clair
+    CARTE.addLayer({ id: "lieux-irc", type: "circle", source: "lieux", filter: ["==", ["get", "irc"], 1], paint: { "circle-radius": ["get", "hr"],
+      "circle-color": "rgba(0,0,0,0)", "circle-stroke-color": BORD_IRC, "circle-stroke-width": 1.2, "circle-stroke-opacity": ["get", "o"] } });
+    CARTE.addLayer({ id: "lieux", type: "circle", source: "lieux", layout: { "circle-sort-key": ["get", "irc"] }, paint: { "circle-radius": ["get", "r"], "circle-color": ["get", "c"], "circle-opacity": ["get", "o"],
       "circle-stroke-color": ["get", "sc"], "circle-stroke-width": ["get", "sw"], "circle-stroke-opacity": ["get", "o"] } });
     CARTE.on("mouseenter", "lieux", () => CARTE.getCanvas().style.cursor = "pointer");
     CARTE.on("mouseleave", "lieux", () => CARTE.getCanvas().style.cursor = "");
@@ -1327,8 +1346,10 @@ const MODULE = {
     POINTS = pointsCarte(L().filter(l => AVEC_IRC || !estIRC(l)));
     if (!CARTE_EL) CARTE_EL = h("div", { class: "carte-map" });
     const sansCoord = ABSENTES.has("lat") || ABSENTES.has("lon");
-    const types = uniques(TOUTES.filter(l => AVEC_IRC || !estIRC(l)).map(l => l.a.type)).sort((x, y) => x.localeCompare(y, "fr"));
-    const legende = h("div", { class: "legende" }, types.map(t => pastille(couleurType(t), t)), pastille(COUL_MULTI, "Plusieurs types"));
+    const types = uniques(TOUTES.filter(l => !estIRC(l)).map(l => l.a.type)).sort((x, y) => x.localeCompare(y, "fr"));
+    const legende = h("div", { class: "legende" }, types.map(t => pastille(couleurType(t), t)), pastille(COUL_MULTI, "Plusieurs types"),
+      AVEC_IRC ? h("span", { class: "pastille-irc", style: { marginLeft: "4px" } }, h("i", { style: { display: "inline-block", width: "10px", height: "10px", borderRadius: "50%", background: C.jaune,
+        border: `3px solid ${JAUNE_IRC}`, outline: `1px solid ${BORD_IRC}`, verticalAlign: "-2px", marginRight: "5px" } }), "IRC (contour jaune)") : null);
     const carteGeo = large(carte(`Partenaires des outils IR-x en cours — ${fmtN(POINTS.lieux.length)} lieux`, null,
       h("div", {},
         sansCoord ? h("p", { class: "vide" }, "Colonnes « LAT » et « LON » absentes de la table Grist : la carte ne peut pas placer les partenaires.")
