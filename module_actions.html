@@ -145,7 +145,7 @@ select.limite { font: inherit; font-size: 13px; padding: 4px 6px; border: 1px so
 .dc-detail { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 8px; font-size: 13.5px; }
 .dc-part { display: inline-flex; align-items: center; gap: 6px; } .dc-part i { width: 12px; height: 12px; border: 1px solid transparent; }
 .dc-part small { color: var(--doux); } .dc-part.total { font-weight: 700; } .dc-part.total i { display: none; }
-.carte-map { height: 620px; border-radius: 8px; overflow: hidden; background: #eef2f5; }
+.carte-map { height: max(760px, 72vh); border-radius: 8px; overflow: hidden; background: #eef2f5; }
 .carte-agrandie .carte-map { height: calc(94vh - 170px); }
 .bulle-carte { font-size: 12.5px; max-height: 320px; overflow: auto; } .bulle-carte h4 { margin: 0 0 2px; font-size: 14px; color: var(--bleuf); }
 .bulle-carte p { margin: 0 0 6px; color: var(--doux); } .bulle-carte ul { margin: 0 0 8px; padding-left: 16px; } .bulle-carte li { margin-bottom: 5px; }
@@ -214,7 +214,7 @@ tbody tr:nth-child(odd) { background: #f3f4f7; }
 // ============================================================================
 // PARAMÈTRES COMMUNS (identiques dans les trois modules)
 // ============================================================================
-const VERSION = "14 déc. 2026 · v5.0";
+const VERSION = "14 déc. 2026 · v5.2";
 const P = {
   // Colonnes de la table des actions (libellé Grist ; le widget ignore casse, accents et ponctuation)
   colonnes: { action: "ACTION", categorie: "CATEGORIE D'ACTION", type: "TYPE D'ACTION", institut: "INSTITUT",
@@ -685,6 +685,19 @@ const carteSecteur = () => carte("Montant par secteur géographique DEI", null,
 const carteInstituts = () => carte(`Montant par institut — actions ${ROLE_INST === "porteur" ? "portées" : "financées"}`, null,
   barresInstituts(L(["institut", "financeur"])),
   h("div", { class: "legende" }, pastille(NEUTRE, "Montant réel"), NORM_INST ? pastille(NEUTRE_CLAIR, "Montant pour 1000 chercheurs") : null));
+// Distribution du budget DEI entre les instituts : part DEI de chaque action, attribuée aux unités
+// des instituts porteurs (parts égales si co-portée) — même règle que le chiffre clé « Financement DEI à destination… ».
+function carteDEI() {
+  const lignes = L("institut").filter(l => l.a.partFin.DEI > 0);
+  const part = l => l.a.partFin.DEI * (l.a.montant ? l.m / l.a.montant : 1 / (l.n || 1));
+  const tot = lignes.reduce((s, l) => s + part(l), 0);
+  const r = classement(lignes, l => l.a.instituts.length ? l.a.instituts : "Sans institut", part, { top: 0 });
+  r.lignes = pourImage(r.lignes, "institut");
+  return carte("Distribution du budget DEI par institut", null,
+    h("p", { class: "note", style: { margin: "0 0 10px" } }, `${fmtCourt(tot)} de financement DEI pour la sélection — part de chaque institut entre parenthèses`),
+    barres(r, { filtre: "institut", limite: "dei", libLegende: "Financement DEI",
+      fmt: v => `${fmtCourt(v)} (${fmtPart(tot ? v / tot : 0)})` }));
+}
 // Filtres communs à tous les modules (graphiques du haut et du bas)
 const FILTRES_COMMUNS = [
   { cle: "categorie", lib: "Catégorie", valeur: l => l.a.categorie },
@@ -1231,7 +1244,8 @@ const MODULE = {
       grille(
         carte("Montant par type d'action", null,
           barres(classement(L("type"), l => l.a.type, l => l.m, { top: 0 }), { filtre: "type", couleur: l => couleurCat[typeCat[l.lib]] || C.grisf })),
-        carteCategorie(), carteIRx(), carteSecteur(), carteInstituts())
+        carteCategorie(), carteIRx(), carteSecteur(), carteInstituts()),
+      large(carteDEI())   // distribution du budget DEI entre les instituts
     ];
   }
 };
