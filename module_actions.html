@@ -78,8 +78,21 @@ details.ref + details.ref { margin-top: 16px; }
 .source { margin: -4px 0 10px; color: var(--doux); font-size: 13px; }
 .grille-graph { grid-column: 1 / -1; display: grid; gap: 14px; align-items: stretch;
   grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-areas: "g a b c" "g bas bas bas"; }
+.grille-graph.deux-bas { grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-areas: "g g a a b b c c" "g g bas bas bas bas2 bas2 bas2"; }
+.colv { display: flex; align-items: stretch; gap: 6px; height: 340px; padding-top: 4px; }
+.colv-g { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; cursor: pointer; border-radius: 6px; }
+.colv-g:hover { background: #f3f6f9; }
+.colv-barres { flex: 1; display: flex; align-items: flex-end; justify-content: center; gap: 3px; min-height: 0; }
+.colv-b { flex: 0 1 26px; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; }
+.colv-seg { width: 100%; border-radius: 3px 3px 0 0; min-height: 1px; }
+.colv-val { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 11.5px; color: var(--doux); white-space: nowrap; margin-bottom: 4px; font-variant-numeric: tabular-nums; }
+.colv-lib { text-align: center; font-size: 12px; padding: 6px 0 2px; border-top: 1px solid #c9d4dc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.colv-g.choisi .colv-lib { font-weight: 700; }
+.carte-agrandie .colv { height: calc(94vh - 230px); } .carte-agrandie .colv-val { font-size: 14px; } .carte-agrandie .colv-lib { font-size: 15px; }
+@media (max-width: 1250px) { .grille-graph.deux-bas { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "a b" "c g" "bas bas2"; } }
 @media (max-width: 1250px) { .grille-graph { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: "a b c" "g bas bas"; } }
 @media (max-width: 800px) { .grille-graph { grid-template-columns: minmax(0, 1fr); grid-template-areas: "a" "b" "c" "g" "bas"; } }
+@media (max-width: 800px) { .grille-graph.deux-bas { grid-template-columns: minmax(0, 1fr); grid-template-areas: "a" "b" "c" "g" "bas" "bas2"; } }
 .popup-fond { position: fixed; inset: 0; z-index: 50; background: rgba(0, 40, 75, .35); display: grid; place-items: center; padding: 20px; }
 .popup { background: #fff; border-radius: 12px; box-shadow: 0 16px 48px rgba(0, 40, 75, .3); width: min(1100px, 100%); max-height: calc(100vh - 40px); display: flex; flex-direction: column; }
 .popup-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 18px; background: var(--bleuf); color: #fff; border-radius: 12px 12px 0 0; }
@@ -214,7 +227,7 @@ tbody tr:nth-child(odd) { background: #f3f4f7; }
 // ============================================================================
 // PARAMÈTRES COMMUNS (identiques dans les trois modules)
 // ============================================================================
-const VERSION = "14 déc. 2026 · v5.2";
+const VERSION = "14 déc. 2026 · v5.4";
 const P = {
   // Colonnes de la table des actions (libellé Grist ; le widget ignore casse, accents et ponctuation)
   colonnes: { action: "ACTION", categorie: "CATEGORIE D'ACTION", type: "TYPE D'ACTION", institut: "INSTITUT",
@@ -497,7 +510,8 @@ async function charger(options) {
     for (const a of actions) a.financeursInst = Object.keys(a.partFin).filter(k => k !== "DEI");
   }
   const effNom = {}; for (const [c, e] of Object.entries(effectifs)) effNom[nomDe(c)] = e;
-  return { tA, n, colEnCours, manquantes, actions, refs: [...refsLues], meta: !!meta, effNom, tEff, fin };
+  const codeInst = {}; for (const [c, nm] of Object.entries(nomInst)) codeInst[nm] = c;   // nom -> code (étiquettes courtes)
+  return { tA, n, colEnCours, manquantes, actions, refs: [...refsLues], meta: !!meta, effNom, tEff, fin, codeInst };
 }
 
 // ============================================================================
@@ -650,11 +664,6 @@ function barresInstituts(lignes) {
   const eff = D.effNom || {};
   const r = pourImage(Object.entries(g).map(([lib, v]) => ({ lib, v, n: eff[lib] > 0 ? v / eff[lib] * 1000 : null }))
     .sort(triInst), cle);                                       // ordre alphabétique (défaut) ou du plus grand au plus petit
-  const max = Math.max(1, ...r.map(x => Math.max(x.v, NORM_INST ? x.n || 0 : 0)));
-  const sel = choix(cle);
-  const barre = (x, v, coul, quoi) => h("div", { class: "double", title: `${x.lib} — ${quoi} : ${v == null ? "effectif inconnu" : fmtCourt(v)}` },
-    h("div", { class: "piste" }, v == null ? null : h("div", { class: "seg" + (CLAIRES.has(coul) ? " clair" : ""), style: { width: (v / max * 100) + "%", background: coul } })),
-    h("div", { class: "val" }, v == null ? "—" : fmtCourt(v)));
   return h("div", {},
     h("div", { class: "barre-outils" }, effacer(cle),
       h("button", { class: "bouton-norm" + (NORM_INST ? " actif" : ""), title: "Afficher ou masquer la barre « pour 1000 chercheurs »",
@@ -664,17 +673,33 @@ function barresInstituts(lignes) {
       h("span", { class: "bascule" },
         h("button", { class: ROLE_INST === "porteur" ? "actif" : null, onclick: () => { ROLE_INST = "porteur"; rendre(); } }, "Actions portées"),
         h("button", { class: ROLE_INST === "financeur" ? "actif" : null, onclick: () => { ROLE_INST = "financeur"; rendre(); } }, "Actions financées"))),
-    r.length ? h("div", { class: "barres doubles" }, r.map(x => h("div", {
-        class: "ligne" + (sel.has(x.lib) ? " choisi" : sel.size ? " estompe" : ""), onclick: () => basculer(cle, x.lib) },
-      h("div", { class: "lib" }, x.lib),
-      h("div", { class: "paire" }, barre(x, x.v, NEUTRE, "montant réel"), NORM_INST ? barre(x, x.n, NEUTRE_CLAIR, "pour 1000 chercheurs") : null))))
-      : h("p", { class: "vide" }, "Aucune donnée pour ces filtres."));
+    colonnesV(r.map(x => ({ lib: x.lib, vals: [{ v: x.v, coul: NEUTRE, quoi: "montant réel" },
+      ...(NORM_INST ? [{ v: x.n, coul: NEUTRE_CLAIR, quoi: "pour 1000 chercheurs" }] : [])] })), cle));
+}
+// Graphique en colonnes verticales (instituts) : une colonne par série ; étiquette = code court de l'institut.
+// L'institut choisi dans le filtre est mis en évidence en jaune (les autres restent visibles).
+function colonnesV(items, cle, { fmt = fmtCourt } = {}) {
+  if (!items.length) return h("p", { class: "vide" }, "Aucune donnée pour ces filtres.");
+  // mise en évidence : institut choisi comme porteur ou comme financeur (filtres des deux graphiques du bas)
+  const sel = new Set([...choix(cle), ...choix("institut"), ...(MODULE.filtres.some(f => f.cle === "financeur") ? choix("financeur") : [])]);
+  const max = Math.max(1, ...items.flatMap(x => x.vals.map(v => v.v || 0)));
+  const court = lib => lib === "Sans institut" ? "Sans inst." : (D.codeInst || {})[lib] || lib.replace(/^CNRS\s+/, "");
+  return h("div", { class: "colv" }, items.map(x => {
+    const choisi = sel.has(x.lib);
+    return h("div", { class: "colv-g" + (choisi ? " choisi" : ""), title: x.lib, onclick: () => basculer(cle, x.lib) },
+      h("div", { class: "colv-barres" }, x.vals.map((s, k) => h("div", { class: "colv-b", title: `${x.lib} — ${s.quoi} : ${s.v == null ? "effectif inconnu" : fmt(s.v)}${s.part != null ? ` (${fmtPart(s.part)})` : ""}` },
+        h("span", { class: "colv-val" }, s.v == null ? "—" : fmt(s.v) + (s.part != null ? ` · ${fmtPart(s.part)}` : "")),
+        h("div", { class: "colv-seg", style: { height: (s.v ? s.v / max * 100 : 0) + "%", background: choisi ? (k ? JAUNE_PALE : C.jaune) : s.coul } })))),
+      h("div", { class: "colv-lib" }, court(x.lib)));
+  }));
 }
 // Petit bouton « ✕ » à côté de la liste d'un graphique quand ce filtre est posé
 const effacer = cle => choix(cle).size ? h("button", { class: "effacer", title: "Retirer ce filtre", onclick: e => { e.stopPropagation(); choix(cle).clear(); TAB.page = 1; rendre(); } }, "✕") : null;
+const JAUNE_PALE = "#FFF6B8";   // barre « pour 1000 chercheurs » de l'institut choisi
 const zone = (nom, el) => { el.style.gridArea = nom; el.classList.add("zone-" + nom); return el; };
 // Grille des graphiques : un graphique haut à gauche (g), trois en haut (a, b, c), un large en bas (bas)
-const grille = (g, a, b, c, bas) => h("div", { class: "grille-graph" }, zone("g", g), zone("a", a), zone("b", b), zone("c", c), zone("bas", bas));
+const grille = (g, a, b, c, bas, bas2) => h("div", { class: "grille-graph" + (bas2 ? " deux-bas" : "") },
+  zone("g", g), zone("a", a), zone("b", b), zone("c", c), zone("bas", bas), bas2 ? zone("bas2", bas2) : null);
 const carteCategorie = () => carte("Montant par catégorie d'action", null,
   barres(classement(L("categorie"), l => l.a.categorie, l => l.m, { top: 0 }), { filtre: "categorie", couleur: l => couleurCat[l.lib] || C.grisf }));
 const estIRx = l => norm(l.a.categorie).startsWith("OUTILS");
@@ -684,19 +709,24 @@ const carteSecteur = () => carte("Montant par secteur géographique DEI", null,
   anneau(classement(L("secteur"), l => l.a.secteurs, l => l.m, { top: 0 }), { filtre: "secteur" }));
 const carteInstituts = () => carte(`Montant par institut — actions ${ROLE_INST === "porteur" ? "portées" : "financées"}`, null,
   barresInstituts(L(["institut", "financeur"])),
-  h("div", { class: "legende" }, pastille(NEUTRE, "Montant réel"), NORM_INST ? pastille(NEUTRE_CLAIR, "Montant pour 1000 chercheurs") : null));
+  h("div", { class: "legende" }, pastille(NEUTRE, "Montant réel"), NORM_INST ? pastille(NEUTRE_CLAIR, "Montant pour 1000 chercheurs") : null,
+    choix("institut").size || choix("financeur").size ? pastille(C.jaune, "Institut choisi") : null));
 // Distribution du budget DEI entre les instituts : part DEI de chaque action, attribuée aux unités
 // des instituts porteurs (parts égales si co-portée) — même règle que le chiffre clé « Financement DEI à destination… ».
 function carteDEI() {
-  const lignes = L("institut").filter(l => l.a.partFin.DEI > 0);
+  UTILISES.add("institut");
+  // les filtres Institut et Financeur ne réduisent pas ce graphique : l'institut choisi y est mis en évidence en jaune
+  const lignes = L(["institut", "financeur"]).filter(l => l.a.partFin.DEI > 0);
   const part = l => l.a.partFin.DEI * (l.a.montant ? l.m / l.a.montant : 1 / (l.n || 1));
   const tot = lignes.reduce((s, l) => s + part(l), 0);
   const r = classement(lignes, l => l.a.instituts.length ? l.a.instituts : "Sans institut", part, { top: 0 });
-  r.lignes = pourImage(r.lignes, "institut");
+  const n = r.lignes.length, r2 = limiter(r, "dei", "institut", false);
+  const tri = pourImage(r2.lignes, "institut").sort((a, b) => (a.lib === "Sans institut") - (b.lib === "Sans institut") || b.v - a.v);
   return carte("Distribution du budget DEI par institut", null,
-    h("p", { class: "note", style: { margin: "0 0 10px" } }, `${fmtCourt(tot)} de financement DEI pour la sélection — part de chaque institut entre parenthèses`),
-    barres(r, { filtre: "institut", limite: "dei", libLegende: "Financement DEI",
-      fmt: v => `${fmtCourt(v)} (${fmtPart(tot ? v / tot : 0)})` }));
+    h("div", { class: "barre-outils" }, effacer("institut"), n > 5 ? choixLimite("dei", false, n) : null),
+    h("div", { class: "legende" }, pastille(NEUTRE, "Financement DEI"), choix("institut").size || choix("financeur").size ? pastille(C.jaune, "Institut choisi") : null),
+    h("p", { class: "note", style: { margin: "0 0 6px" } }, `${fmtCourt(tot)} de financement DEI pour la sélection (part de chaque institut après le montant)`),
+    colonnesV(tri.map(x => ({ lib: x.lib, vals: [{ v: x.v, part: tot ? x.v / tot : 0, coul: x.lib === "Sans institut" ? NEUTRE_CLAIR : NEUTRE, quoi: "financement DEI" }] })), "institut"));
 }
 // Filtres communs à tous les modules (graphiques du haut et du bas)
 const FILTRES_COMMUNS = [
@@ -1244,8 +1274,7 @@ const MODULE = {
       grille(
         carte("Montant par type d'action", null,
           barres(classement(L("type"), l => l.a.type, l => l.m, { top: 0 }), { filtre: "type", couleur: l => couleurCat[typeCat[l.lib]] || C.grisf })),
-        carteCategorie(), carteIRx(), carteSecteur(), carteInstituts()),
-      large(carteDEI())   // distribution du budget DEI entre les instituts
+        carteCategorie(), carteIRx(), carteSecteur(), carteInstituts(), carteDEI())   // en bas : instituts | budget DEI
     ];
   }
 };
