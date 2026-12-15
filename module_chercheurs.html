@@ -189,6 +189,7 @@ main { padding: 12px 16px 32px; display: grid; gap: 14px; grid-template-columns:
 .paire { display: grid; gap: 2px; min-width: 0; }
 .double { display: grid; grid-template-columns: 1fr 64px; gap: 6px; align-items: center; cursor: pointer; }
 .double .piste { height: 14px; }
+.double.avec-part { grid-template-columns: 1fr 112px; }
 .double .val { font-size: 12.5px; color: var(--doux); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .double:hover .seg { filter: brightness(.92); }
 .double.estompe { opacity: .35; }
@@ -229,7 +230,7 @@ tbody tr:nth-child(odd) { background: #f3f4f7; }
 // ============================================================================
 // PARAMÈTRES COMMUNS (identiques dans les trois modules)
 // ============================================================================
-const VERSION = "14 déc. 2026 · v5.6";
+const VERSION = "14 déc. 2026 · v5.7";
 const P = {
   // Colonnes de la table des actions (libellé Grist ; le widget ignore casse, accents et ponctuation)
   colonnes: { action: "ACTION", categorie: "CATEGORIE D'ACTION", type: "TYPE D'ACTION", institut: "INSTITUT",
@@ -677,21 +678,23 @@ function barresInstituts(lignes) {
     colonnesV(r.map(x => ({ lib: x.lib, vals: [{ v: x.v, coul: C.bleuf, quoi: "montant réel" },
       ...(NORM_INST ? [{ v: x.n, coul: C.bleuc, quoi: "pour 1000 chercheurs" }] : [])] })), cle));
 }
-// Graphique en colonnes verticales (instituts) : une colonne par série ; étiquette = code court de l'institut.
-// L'institut choisi dans le filtre est mis en évidence en jaune (les autres restent visibles).
+// Graphique en barres horizontales (instituts) : une barre par série ; libellé = nom de l'institut (sans « CNRS »).
+// L'institut choisi (porteur ou financeur) est mis en évidence en jaune ; les autres barres restent visibles.
 function colonnesV(items, cle, { fmt = fmtCourt } = {}) {
   if (!items.length) return h("p", { class: "vide" }, "Aucune donnée pour ces filtres.");
-  // mise en évidence : institut choisi comme porteur ou comme financeur (filtres des deux graphiques du bas)
   const sel = new Set([...choix(cle), ...choix("institut"), ...(MODULE.filtres.some(f => f.cle === "financeur") ? choix("financeur") : [])]);
   const max = Math.max(1, ...items.flatMap(x => x.vals.map(v => v.v || 0)));
-  const court = lib => lib.replace(/^CNRS\s+/, "");   // nom de l'institut sans « CNRS »
-  return h("div", { class: "colv" }, items.map(x => {
+  const court = lib => lib.replace(/^CNRS\s+/, "");
+  return h("div", { class: "barres doubles" }, items.map(x => {
     const choisi = sel.has(x.lib);
-    return h("div", { class: "colv-g" + (choisi ? " choisi" : ""), title: x.lib, onclick: () => basculer(cle, x.lib) },
-      h("div", { class: "colv-barres" }, x.vals.map((s, k) => h("div", { class: "colv-b", title: `${x.lib} — ${s.quoi} : ${s.v == null ? "effectif inconnu" : fmt(s.v)}${s.part != null ? ` (${fmtPart(s.part)})` : ""}` },
-        h("span", { class: "colv-val" }, s.v == null ? "—" : fmt(s.v) + (s.part != null ? ` · ${fmtPart(s.part)}` : "")),
-        h("div", { class: "colv-seg", style: { height: (s.v ? s.v / max * 100 : 0) + "%", background: choisi ? (k ? JAUNE_PALE : C.jaune) : s.coul } })))),
-      h("div", { class: "colv-lib" }, court(x.lib)));
+    return h("div", { class: "ligne" + (choisi ? " choisi" : ""), title: x.lib, onclick: () => basculer(cle, x.lib) },
+      h("div", { class: "lib" }, court(x.lib)),
+      h("div", { class: "paire" }, x.vals.map((s, k) => {
+        const coul = choisi ? (k ? JAUNE_PALE : C.jaune) : s.coul;
+        return h("div", { class: "double" + (s.part != null ? " avec-part" : ""), title: `${x.lib} — ${s.quoi} : ${s.v == null ? "effectif inconnu" : fmt(s.v)}${s.part != null ? ` (${fmtPart(s.part)})` : ""}` },
+          h("div", { class: "piste" }, s.v == null ? null : h("div", { class: "seg" + (CLAIRES.has(coul) || coul === JAUNE_PALE ? " clair" : ""), style: { width: (s.v / max * 100) + "%", background: coul } })),
+          h("div", { class: "val" }, s.v == null ? "—" : fmt(s.v) + (s.part != null ? ` · ${fmtPart(s.part)}` : "")));
+      })));
   }));
 }
 // Petit bouton « ✕ » à côté de la liste d'un graphique quand ce filtre est posé
@@ -720,14 +723,14 @@ function carteDEI() {
   const lignes = L(["institut", "financeur"]).filter(l => l.a.partFin.DEI > 0);
   const part = l => l.a.partFin.DEI * (l.a.montant ? l.m / l.a.montant : 1 / (l.n || 1));
   const tot = lignes.reduce((s, l) => s + part(l), 0);
-  const r = classement(lignes, l => l.a.instituts.length ? l.a.instituts : "Sans institut", part, { top: 0 });
+  const r = classement(lignes, l => l.a.instituts.length ? l.a.instituts : "Transverse", part, { top: 0 });
   const n = r.lignes.length, r2 = limiter(r, "dei", "institut", false);
-  const tri = pourImage(r2.lignes, "institut").sort((a, b) => (a.lib === "Sans institut") - (b.lib === "Sans institut") || b.v - a.v);
+  const tri = pourImage(r2.lignes, "institut").sort((a, b) => (a.lib === "Transverse") - (b.lib === "Transverse") || b.v - a.v);
   return carte("Distribution du budget DEI par institut", null,
     h("div", { class: "barre-outils" }, effacer("institut"), n > 5 ? choixLimite("dei", false, n) : null),
     h("div", { class: "legende" }, pastille(C.bleuf, "Financement DEI"), choix("institut").size || choix("financeur").size ? pastille(C.jaune, "Institut choisi") : null),
     h("p", { class: "note", style: { margin: "0 0 6px" } }, `${fmtCourt(tot)} de financement DEI pour la sélection (part de chaque institut après le montant)`),
-    colonnesV(tri.map(x => ({ lib: x.lib, vals: [{ v: x.v, part: tot ? x.v / tot : 0, coul: x.lib === "Sans institut" ? C.grisf : C.bleuf, quoi: "financement DEI" }] })), "institut"));
+    colonnesV(tri.map(x => ({ lib: x.lib, vals: [{ v: x.v, part: tot ? x.v / tot : 0, coul: x.lib === "Transverse" ? C.grisf : C.bleuf, quoi: "financement DEI" }] })), "institut"));
 }
 // Filtres communs à tous les modules (graphiques du haut et du bas)
 const FILTRES_COMMUNS = [
