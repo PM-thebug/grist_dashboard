@@ -230,7 +230,7 @@ tbody tr:nth-child(odd) { background: #f3f4f7; }
 // ============================================================================
 // PARAMÈTRES COMMUNS (identiques dans les trois modules)
 // ============================================================================
-const VERSION = "14 déc. 2026 · v5.9";
+const VERSION = "14 déc. 2026 · v6.0";
 const P = {
   // Colonnes de la table des actions (libellé Grist ; le widget ignore casse, accents et ponctuation)
   colonnes: { action: "ACTION", categorie: "CATEGORIE D'ACTION", type: "TYPE D'ACTION", institut: "INSTITUT",
@@ -734,8 +734,10 @@ const carteCategorie = () => carte("Montant par catégorie d'action", null,
 const estIRx = l => norm(l.a.categorie).startsWith("OUTILS");
 const carteIRx = () => carte("OUTILS IR-x — montant par type", null,
   barres(classement(L("type").filter(estIRx), l => l.a.type, l => l.m, { top: 0 }), { filtre: "type", limite: "irx", couleur: () => C.bleuf }));
+// MODULE.secteurDe (facultatif) : secteur(s) d'une ligne, ex. module pays : « MULTISECTEUR » si l'action a plusieurs secteurs
 const carteSecteur = () => carte("Montant par secteur géographique DEI", null,
-  anneau(classement(L("secteur"), l => l.a.secteurs, l => l.m, { top: 0 }), { filtre: "secteur" }));
+  anneau(classement(L("secteur"), MODULE.secteurDe || (l => l.a.secteurs), l => l.m, { top: 0 }),
+    { filtre: "secteur", couleur: (l, i) => l.lib === "MULTISECTEUR" ? C.grisf : GEO[i % GEO.length] }));
 const carteInstituts = () => carte("Montant par institut — actions financées", null,
   barresInstituts(L(["institut", "financeur"])),
   h("div", { class: "legende" }, pastille(C.bleuf, "Montant réel"), NORM_INST ? pastille(C.bleuc, "Montant pour 1000 chercheurs") : null,
@@ -1303,12 +1305,16 @@ const MODULE = {
     const n = a.pays.length;
     return a.pays.map((p, k) => ({ a, pays: p, code: a.codes.length === n ? a.codes[k] : a.codes.length === 1 ? a.codes[0] : "", n, m: a.montant / n }));
   }),
-  filtres: avecCommuns([{ cle: "pays", lib: "Pays", valeur: l => l.pays }]),
+  // secteur : une action rattachée à plusieurs secteurs DEI est classée « MULTISECTEUR » (graphique et filtre)
+  secteurDe: l => uniques(l.a.secteurs).length > 1 ? "MULTISECTEUR" : l.a.secteurs,
+  filtres: avecCommuns([{ cle: "pays", lib: "Pays", valeur: l => l.pays },
+    { cle: "secteur", lib: "Secteur DEI", valeur: l => uniques(l.a.secteurs).length > 1 ? "MULTISECTEUR" : l.a.secteurs }]),
   colonnes: [
     { t: "PAYS", v: l => l.pays, cle: "pays" }, { t: "CODE PAYS", v: l => l.code },
     { t: "ACTION", v: l => l.a.action }, { t: "ACRONYME", v: l => l.a.acronyme },
     { t: "CATÉGORIE", v: l => l.a.categorie, cle: "categorie" }, { t: "TYPE D'ACTION", v: l => l.a.type, cle: "type" },
-    { t: "INSTITUT(S)", v: l => l.a.instituts, cle: "institut" }, { t: "SECTEUR DEI", v: l => l.a.secteurs, cle: "secteur" },
+    { t: "INSTITUT(S)", v: l => l.a.instituts, cle: "institut" },
+    { t: "SECTEUR DEI", v: l => uniques(l.a.secteurs).length > 1 ? "MULTISECTEUR" : l.a.secteurs, cle: "secteur" },
     { t: "NB PAYS DE L'ACTION", v: l => l.n }, { t: "MONTANT DE L'ACTION", v: l => l.a.montant, f: fmtEuro },
     { t: "MONTANT RÉPARTI (PAYS)", v: l => l.m, f: fmtEuro }
   ],
